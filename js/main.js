@@ -37,13 +37,13 @@ async function load(url) { const r = await fetch(url); if (!r.ok) throw new Erro
 let view, F, fx, menu, fight, track, runs, don; const rhud = new RunHud($('#hud')); const stages = {}, hud = new Hud($('#hud')), boxes = new Boxes($('#game'));
 
 // the colour behind a fighter in the menus, and which two are on the first page. Every visit shows another pair
-const TINT = ['#efd3a2', '#d5dfb0', '#ecc3cf'], PAIRS = [[0, 2], [2, 1], [0, 1], [2, 0], [1, 2], [1, 0]]; let turn = Math.floor(Math.random() * 2);
+const TINT = ['#efd3a2', '#d5dfb0', '#ecc3cf'], PAIRS = [[0, 2], [2, 1], [0, 1], [2, 0], [1, 2], [1, 0]], TEAM = [-8, 36.5, 13]; let turn = Math.floor(Math.random() * 2);
 // ---- the state of the game ----
 const G = { state: 'load', f: null, paused: false, acc: 0, hold: 0, slow: 0, rate: 1, brain: null, o: {}, ended: false, page: '' };
 // the screen stays on while the bots fight
 let lock = null; const awake = async (on) => { try { if (on) { if (!lock || lock.released) lock = await navigator.wakeLock?.request('screen'); } else { const l = lock; lock = null; await l?.release(); } } catch { /* not possible here */ } };
 const app = {
-  wiping: false, phone, get pair() { return G.pair; },
+  wiping: false, phone,
   // a brush covers the page, then fn changes it, then the brush leaves
   async wipe(fn) {
     if (app.wiping) return; app.wiping = true; letGo(); sfx.wipe(); wipeEl.className = 'in'; await sleep(soft.matches ? 60 : 440); const w = setTimeout(() => wipeEl.classList.add('wait'), 250);
@@ -52,12 +52,13 @@ const app = {
   // which drawing stands behind the page
   scene(name, again) {
     G.page = name; if (name === 'select' || name === 'place') for (const k of ['ring', 'temple']) fetchPlace(k).catch(() => {}); if (name === 'phone') fetchPlace(S.place).catch(() => {}); if (G.state !== 'menu') { app.leave(); G.state = 'menu'; view.scene = menu; for (const q of F) { menu.add(q.o); q.reset(); q.clip = null; q.paint = 0; } song('menu'); } view.size(); view.r.setClearColor('#f5eee3', 0); G.blank = false;
-    const two = name === 'title' || name === 'phone', up = name === 'phone' && tall(); if (two && !again) G.pair = PAIRS[turn++ % PAIRS.length]; const on = G.on = two ? G.pair : name === 'select' ? [0, 1, 2] : []; F.forEach((q, i) => { q.o.visible = on.includes(i); q.fig.dry = name === 'select'; }); backEl.innerHTML = ''; if (!on.length) return;
-    if (two) { G.m = 15.6; G.y = 21.2; on.forEach((n, i) => { const q = F[n]; q.mx = up ? [-1.12, 1.1][i] : [-31, 31][i] / G.m; q.face = i ? -1 : 1; q.want1 = 1; }); } else { G.m = 10.4; G.y = 4.6; F.forEach((q, i) => { q.mx = (i - 1) * 31 / G.m; q.face = i === 2 ? -1 : 1; }); } app.lay();
-    backEl.innerHTML = on.map((n, i) => `<i class="${i === on.length - 1 ? 'r' : ''}" style="${up ? `left:calc(50% + var(--v) * ${i ? 2 : -47});top:calc(var(--ct) + var(--v) * 11);width:calc(var(--v) * 45);height:calc(var(--v) * 34)` : two ? `left:calc(50% + var(--u) * ${i ? 16.5 : -45.5});top:calc(50% - var(--u) * 5);width:calc(var(--u) * 29);height:calc(var(--u) * 20)` : `left:calc(50% + var(--u) * ${i * 31 - 44.5});top:calc(50% - var(--u) * 14);width:calc(var(--u) * 27);height:calc(var(--u) * 20)`}">${swash(TINT[n], 3 + n, { w: 86, dry: 1.7 })}</i>`).join(''); if (two) setTimeout(() => backEl.querySelectorAll('i').forEach((q) => q.classList.add('on')), 260);
+    const two = name === 'title' || name === 'phone', up = name === 'phone' && tall(), on = G.on = two || name === 'select' ? [0, 1, 2] : []; F.forEach((q, i) => { q.o.visible = on.includes(i); q.fig.dry = name === 'select'; }); backEl.innerHTML = ''; if (!on.length) return;
+    // all three together: Quibbo left, Rukko behind in the middle, Glubbok right
+    if (two) { G.m = 13.8; G.y = name === 'title' ? 18.6 : 21.2; F.forEach((q, i) => { q.mx = up ? [-1.92, 1.92, .06][i] : TEAM[i] / G.m; q.face = i === 1 ? -1 : 1; q.want1 = 1; q.o.position.z = [.7, .2, -.8][i]; }); } else { G.m = 10.4; G.y = 4.6; F.forEach((q, i) => { q.mx = (i - 1) * 31 / G.m; q.face = i === 2 ? -1 : 1; }); } app.lay();
+    backEl.innerHTML = on.map((n, i) => `<i class="${i === (two ? 1 : 2) ? 'r' : ''}" style="${up ? `left:calc(50% + var(--v) * ${[-48, 16, -17][i]});top:calc(var(--ct) + var(--v) * ${i === 2 ? 14 : 20});width:calc(var(--v) * 33);height:calc(var(--v) * 27)` : two ? `left:calc(50% + var(--u) * ${TEAM[i] - 12});top:calc(50% - var(--u) * ${i === 2 ? 5.5 : 1.5});width:calc(var(--u) * 24);height:calc(var(--u) * 18)` : `left:calc(50% + var(--u) * ${i * 31 - 44.5});top:calc(50% - var(--u) * 14);width:calc(var(--u) * 27);height:calc(var(--u) * 20)`}">${swash(TINT[n], 3 + n, { w: 86, dry: 1.7 })}</i>`).join(''); if (two) setTimeout(() => backEl.querySelectorAll('i').forEach((q) => q.classList.add('on')), 260);
   },
   // the camera of the menu: G.m units (hundredths of the page) are one metre, the floor lies G.y units under the middle
-  lay() { if (G.state !== 'menu' || !G.m) return; if (G.page === 'phone' && tall()) { const h = view.vh / (V() * 100 / 4.7); view.still(h, h / 2 - .3); } else { const k = U() * G.m; view.still(view.vh / k, G.y / G.m); } for (const q of F) { q.x0 = q.x1 = q.mx; q.y0 = q.y1 = 0; q.fig.m.u.sweep.value.set(q.mx * .8 - .8, 2.7); } },
+  lay() { if (G.state !== 'menu' || !G.m) return; if (G.page === 'phone' && tall()) { const h = view.vh / (V() * 100 / 6.1); view.still(h, h / 2 - .3); } else { const k = U() * G.m; view.still(view.vh / k, G.y / G.m); } for (const q of F) { q.x0 = q.x1 = q.mx; q.y0 = q.y1 = 0; q.fig.m.u.sweep.value.set(q.mx * .8 - .8, 2.7); } },
   pick(i) { if (G.page !== 'select') return; F.forEach((q, k) => { const on = k === i, was = q.want1; q.want1 = on ? 1 : 0; if (on && was !== 1) k === 2 ? q.play('win', 74) : q.play(k ? 'mp' : 'mk'); }); backEl.querySelectorAll('i').forEach((q, k) => q.classList.toggle('on', k === i)); },
   shown(w) { sfx.greet(FIGHTERS.indexOf(w), .05); },
   play(o) { G.o = o; return app.wipe(() => (o.story ? beginStory(true) : begin())); },
@@ -68,7 +69,7 @@ const app = {
   // the story from the beginning again
   anew() { anew(); },
   boxes() { S.boxes = !S.boxes; save(); menus.boxes(); },
-  leave() { if (G.run) { runs.end(); G.run = null; rhud.o.innerHTML = ''; rhud.o.hidden = true; fight.add(fx.o); fx.clear(); } $('#hud').classList.remove('alarm'); for (const q of F) dress(q); if (don) don.o.visible = false; G.fin?.end(); G.fin = null; $('#hud').classList.remove('film'); root.classList.remove('watching'); awake(false); if (G.f) { hud.end(); fx.clear(); G.f = null; G.lesson = null; for (const q of G.F) q.foe = null; } G.paused = false; view.side = 0; world.duo.value = 0; for (const k in stages) stages[k].o.visible = false; document.body.classList.remove('fighting'); },
+  leave() { if (G.run) { runs.end(); G.run = null; rhud.o.innerHTML = ''; rhud.o.hidden = true; fight.add(fx.o); fx.clear(); } $('#hud').classList.remove('alarm'); for (const q of F) { dress(q); q.o.position.z = 0; } if (don) don.o.visible = false; G.fin?.end(); G.fin = null; $('#hud').classList.remove('film'); root.classList.remove('watching'); awake(false); if (G.f) { hud.end(); fx.clear(); G.f = null; G.lesson = null; for (const q of G.F) q.foe = null; } G.paused = false; view.side = 0; world.duo.value = 0; for (const k in stages) stages[k].o.visible = false; document.body.classList.remove('fighting'); },
 };
 const menus = new Menus(ui, app);
 
@@ -217,7 +218,7 @@ function fallen(r) { const p = r.p; p.on = null; p.hang = p.act = null; p.vy -= 
 
 let act = 3;
 function menuFrame(dt) {
-  if (G.page === 'place') { if (!G.blank) { G.blank = true; view.draw(); } return; } G.blank = false; act -= dt; if (act < 0) { act = 3.5 + Math.random() * 3; const on = G.page === 'select' ? F.findIndex((q) => q.want1) : G.on[Math.random() < .5 ? 0 : 1]; if (on >= 0 && !F[on].clip) { const c = [['mk', 'lp', 'hk', 'sp'], ['mp', 'lp', 'mk', 'chp'], ['mp', 'lp', 'hp', 'win']][on][Math.floor(Math.random() * (tall() ? 3 : 4))]; F[on].play(c, 74); } }
+  if (G.page === 'place') { if (!G.blank) { G.blank = true; view.draw(); } return; } G.blank = false; act -= dt; if (act < 0) { act = 3.5 + Math.random() * 3; const on = G.page === 'select' ? F.findIndex((q) => q.want1) : Math.floor(Math.random() * 3); if (on >= 0 && !F[on].clip) { const c = [['mk', 'lp', 'hk', 'sp'], ['mp', 'lp', 'mk', 'chp'], ['mp', 'lp', 'hp', 'win']][on][Math.floor(Math.random() * (G.page === 'select' ? 4 : 3))]; F[on].play(c, 74); } }
   for (const q of G.on.map((i) => F[i])) { q.paint += clamp(q.want1 - q.paint, -dt * 2.6, dt * 1.7); q.fig.m.u.paint.value = q.paint; q.show_(dt); } view.draw();
 }
 let last = 0;

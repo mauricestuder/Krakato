@@ -1,6 +1,6 @@
 // All pages of the sketchbook. Every page is a list of rows of real buttons: arrow keys or WASD move, Enter or Space chooses, Esc goes back. The mouse and Tab work too.
 import { FIGHTERS, LEVEL, WHO } from './data.js';
-import { COL, arrow, box, dashes, disc, drawLogo, frame, key, marks, mask, swash, tape, underline } from './art.js';
+import { COL, box, dashes, disc, drawLogo, frame, key, marks, mask, swash, tape, underline } from './art.js';
 import { PLACES, fetchPlace } from './stage.js';
 import { S, foe, others, save } from './state.js';
 import { mixer, mute, muted } from './audio.js'; import { sfx } from './sounds.js';
@@ -91,7 +91,7 @@ export class Menus {
     if (this.app.phone) return this.phone();
     this.app.scene('title'); this.page('title', `<h1 class="logo"><canvas role="img" aria-label="Krakato"></canvas></h1>
 <nav aria-label="Main menu">${item('fight', 'Fight', { cls: 'main', seed: 4 })}${item('story', 'Story', { seed: 5 })}${item('learn', 'Tutorial', { seed: 6 })}${item('train', 'Practice', { seed: 7 })}${item('help', 'How to play', { seed: 9 })}${item('sound', 'Sound', { seed: 12 })}${boxItem()}</nav>
-${this.app.pair.map((n, i) => `<p class="note n${i + 1}"><strong>${WHO[FIGHTERS[n]].name}</strong><br>${NOTE[FIGHTERS[n]]}${n === 2 ? '' : i ? arrow({ p: [[92, 4], [84, 22], [66, 40], [38, 48]], h1: [[52, 38], [43, 43], [36, 48]], h2: [[50, 57], [43, 53], [36, 48]] }) : arrow({ p: [[8, 4], [16, 22], [34, 40], [62, 48]], h1: [[48, 38], [57, 43], [64, 48]], h2: [[50, 57], [57, 53], [64, 48]] })}</p>`).join('')}`, [['fight'], ['story'], ['learn'], ['train'], ['help'], ['sound'], ...boxRow()]);
+${FIGHTERS.map((w, i) => `<p class="note n${i + 1}"><strong>${WHO[w].name}</strong><br>${NOTE[w]}</p>`).join('')}`, [['fight'], ['story'], ['learn'], ['train'], ['help'], ['sound'], ...boxRow()]);
   }
   // keep: back from the next page, so the check marks are still there
   select(train, learn, keep, runs) {
