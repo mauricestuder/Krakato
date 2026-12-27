@@ -1,5 +1,5 @@
 # Krakato
-A drawn fighting game for the PC: one against one, against the computer. Play it here: https://mauricestuder.github.io/wakeup/krakato/
+A drawn fighting game for the PC: one against one, against the computer. Play it here: https://mauricestuder.github.io/Krakato/
 
 - **Fighters:** Quibbo, a frog (light and quick, long kicks, but weak), Glubbok, a slime (in the middle, long arms), and Rukko, a rock golem (slow, the hardest hits, the most health). You also choose who you fight against. **Arenas:** boxing ring and temple at dusk, with the same flat floor and a wall on each side.
 - **Keys:** A D walk, away from the enemy is blocking, W jump, S crouch, U I O punch and J K L kick (light, medium, heavy), U + J throw, Space and S + Space special moves, E super move, double tap A or D to dash, Esc pause. Arrow keys work too. A controller comes later: `js/input.js` has one place for it.
