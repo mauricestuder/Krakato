@@ -1,0 +1,144 @@
+// The endless run, without any graphics: 60 steps a second, lengths in metres. The course is built out of pieces while you run, different every time.
+// Every piece can be passed by all three fighters, but not in the same way. test/run.mjs proves it with a bot that looks ahead.
+export const GRAV = { up: .0095, down: .016, max: .30 };
+// v: speed, jump: how fast they leave the floor, half: half their width, tall: their height, low: their height as a puddle or a ball
+export const RUNNER = {
+  quibbo: { v: .104, jump: .241, half: .26, tall: 1.5, low: 1.5, skill: ['Tongue', 'Swings from the rings and catches enemies.'], role: 'Jumps the highest' },
+  glubbok: { v: .092, jump: .213, half: .27, tall: 1.5, low: .42, skill: ['Puddle', 'Slides through gaps, over spikes and under enemies.'], role: 'Fits through gaps' },
+  rukko: { v: .083, jump: .195, half: .34, tall: 1.6, low: .95, skill: ['Boulder Roll', 'Breaks walls and enemies. Jump to stop.'], role: 'Slow, but breaks walls' },
+};
+export const RULES = { coyote: 6, buffer: 8, puddle: 50, puddleWait: 28, roll: 40, rollWait: 32, rollV: .150, snap: 22, snapReach: 2.7, hook: 5.4, rope: 2.75, back: 9, ahead: 26 };
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), DEEP = -7;
+// where moving things are at the time t
+export const liftAt = (o, t) => [o.cx + o.ax * Math.sin(t * o.s + o.ph), o.cy + o.ay * Math.sin(t * o.s + o.ph)];
+export const bagAt = (o, t) => o.amp * Math.sin(t * o.s + o.ph);
+export const flyAt = (o, t) => [o.x + Math.sin(t * o.s * .6 + o.ph) * o.ax, o.y + Math.sin(t * o.s + o.ph) * o.ay];
+const BEAST = { walker: [.32, .66], spiky: [.32, .62], flyer: [.30, .5] };      // half their width, their height
+
+// ---- the course ----
+class Course {
+  constructor(r) { this.r = r; }
+  R(a = 0, b = 1) { const r = this.r; r.seed = (r.seed + 0x6D2B79F5) | 0; let t = Math.imul(r.seed ^ (r.seed >>> 15), 1 | r.seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return a + ((t ^ (t >>> 14)) >>> 0) / 4294967296 * (b - a); }
+  I(a, b) { return Math.floor(this.R(a, b + 1)); }
+  add(o) { this.r.o.push(o); return o; }
+  // the floor goes on for so many metres. to: another height
+  floor(len, y = this.r.gy) { const r = this.r, l = r.lastG; if (l && l.x1 === r.gx && l.y === y) l.x1 += len; else r.lastG = this.add({ k: 'ground', x0: r.gx, x1: r.gx + len, y }); r.gy = y; const x = r.gx; r.gx += len; return x; }
+  gap(len) { const x = this.r.gx; this.r.gx += len; this.r.lastG = null; return x; }
+  coins(x, y, n, dx = .7, arc = 0) { for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) * 2 - 1 : 0; this.add({ k: 'coin', x: x + (i - (n - 1) / 2) * dx, y: y + arc * (1 - u * u) }); } }
+  crate(x, y, w = 1, h = 1) { return this.add({ k: 'crate', x0: x, x1: x + w, y0: y, y1: y + h }); }
+  plat(x, y, w, k = 'plat') { return this.add({ k, x0: x, x1: x + w, y, n: 0 }); }
+  walk(k, x, a, b, y = this.r.gy) { return this.add({ k, x, y, dir: -1, a, b, v: .018 + .014 * this.r.d + .012 * this.r.e }); }
+  lift(cx, cy, w, ax, ay, s) { return this.add({ k: 'lift', cx, cy, w, ax, ay, s, ph: this.R(0, 6.28) }); }
+}
+// g: the course, d: how hard, 0 to 1
+export const PIECES = {
+  walkers(g, d) { const n = 1 + g.I(0, 1 + Math.round(d)), L = 6 + n * 3, x = g.floor(L); for (let i = 0; i < n; i++) g.walk('walker', x + 4 + i * 3, x + 2.6, x + L - 1); g.coins(x + L / 2, g.r.gy + 1.9, 4, .8, .5); },
+  pit(g, d) { g.floor(3.5); const n = 1 + (g.R() < .35 + d * .4 ? 1 : 0); for (let i = 0; i < n; i++) { const w = g.R(1.7, 2.1 + d * .4), y = g.r.gy, x = g.gap(w); g.coins(x + w / 2, y + 1.5, 3, .6, .4); g.floor(i < n - 1 ? g.R(2.4, 3.2) : 3); } },
+  stairs(g, d) { const y = g.r.gy, x = g.floor(12), h = 2 + (g.R() < .5 ? 1 : 0); for (let i = 0; i < h; i++) g.crate(x + 3 + i, y, 1, i + 1); const far = g.R() < .5; if (far) g.crate(x + 3 + h, y, 1, h); g.coins(x + 2.5 + h, y + h + 1, 3, .7); g.walk(d > .4 && g.R() < .5 ? 'spiky' : 'walker', x + 10, x + 5.2 + h, x + 11.6); },
+  spikes(g, d) { const x = g.floor(9 + 3 * (d > .3 ? 1 : 0)), y = g.r.gy, w = d > .55 && g.R() < .5 ? 2 : 1; g.add({ k: 'spikes', x0: x + 4, x1: x + 4 + w, y }); g.coins(x + 4 + w / 2, y + 1.7, 3, .6, .3); if (d > .3) g.add({ k: 'spikes', x0: x + 8.2, x1: x + 9.2, y }); },
+  // rings for the frog, lifts and planks for the others
+  chasm(g, d) { g.floor(4.5); const y = g.r.gy, n = 2 + (d > .5 && g.R() < .6 ? 1 : 0), x = g.r.gx; let at = x + 1.3; for (let i = 0; i < n; i++) { const mv = g.R() < .35 + d * .4, w = 2 - d * .2; if (mv) g.lift(at + w / 2, y + .1, w, g.R() < .5 ? .45 : 0, g.R() < .5 ? .5 : .2, .022 + .006 * d); else g.plat(at, y + g.R(-.3, .3), w); at += w + 1.35 + d * .25; } const W = at - x - .1; g.gap(W); for (let i = 0, m = Math.max(1, Math.round((W - 1) / 5.4)); i < m; i++) { const hx = x + W * (i + .5) / m; g.add({ k: 'hook', x: hx, y: y + 4.35 }); g.coins(hx + .2, y + 2.5, 3, .8, -.4); } g.floor(4); },
+  // over it, under it or straight through
+  wall(g, d) { const L = 10, x = g.floor(L), y = g.r.gy, h = 2; g.add({ k: 'wall', x0: x + 5, x1: x + 5.9, y0: y + .5, y1: y + .5 + h }); if (d > .35) g.add({ k: 'wall', x0: x + 8, x1: x + 8.9, y0: y + .5, y1: y + .5 + h }); g.coins(x + 6.95, y + .35, d > .35 ? 3 : 5, .5); },
+  // a crack at the floor for the slime, the way over the top for the others
+  tunnel(g, d) { const n = 4 + g.I(0, 3), x = g.floor(n + 7), y = g.r.gy; g.crate(x + 3.5, y + .55, n, 1); g.coins(x + 3.5 + n / 2, y + .28, n * 2 - 1, .5); if (d > .15) g.walk(d > .6 && g.R() < .4 ? 'spiky' : 'walker', x + 2.6 + n, x + 4.6, x + 3.2 + n, y + 1.55); },
+  crumble(g, d) { g.floor(4); const y = g.r.gy, n = 3 + g.I(0, Math.round(d * 2)), x = g.r.gx; let at = x + 1; for (let i = 0; i < n; i++) { g.plat(at, y + (i % 2) * .4 * g.R(), 1.6, 'crumble'); g.coins(at + .8, y + 1.3, 1); at += 1.6 + g.R(.5, 1 + d * .5); } g.gap(at - x + .1); g.floor(3.5); },
+  bags(g, d) { const n = 1 + (d > .42 ? 1 : 0), x = g.floor(6 + n * 4), y = g.r.gy; for (let i = 0; i < n; i++) g.add({ k: 'bag', x: x + 5 + i * 4, y: y + 3.05, amp: 1.05, s: .030 + .012 * d + .006 * g.r.e, ph: g.R(0, 6.28) }); g.coins(x + 5, y + .7, 3, .7); },
+  flyers(g, d) { const n = 1 + (d > .42 ? 1 : 0) + (d > .75 ? 1 : 0), x = g.floor(6 + n * 4), y = g.r.gy; for (let i = 0; i < n; i++) g.add({ k: 'flyer', x: x + 5 + i * 4, y: y + 1.5, ax: .4 + d * .3, ay: 1, s: .035 + .02 * d + .01 * g.r.e, ph: g.R(0, 6.28) }); },
+  mixed(g, d) { const x = g.floor(13), y = g.r.gy; g.walk('spiky', x + 6, x + 3.6, x + 7.4); g.plat(x + 3.6, y + 1.5, 2.2); if (d > .3) g.walk('walker', x + 11, x + 8.4, x + 12.4); g.coins(x + 4.7, y + 2.3, 3, .6); g.plat(x + 7, y + 2.6, 2); g.coins(x + 8, y + 3.4, 3, .6); },
+  up(g) { const y = g.r.gy; g.floor(3); if (y < 1.5) { g.floor(5, y + 1); g.coins(g.r.gx - 2.5, y + 2.2, 4, .7); } else { g.floor(5, y - 1); g.coins(g.r.gx - 3, y + .5, 4, .7, .8); } },
+  // little islands with a flyer between them
+  islands(g, d) { g.floor(3.5); for (let i = 0; i < 2 + Math.round(d); i++) { const x = g.gap(g.R(1.6, 2 + d * .4)); if (d > .2 && i === 1) g.add({ k: 'flyer', x: x + 1, y: g.r.gy + 2.6, ax: .2, ay: .7, s: .04, ph: g.R(0, 6.28) }); const a = g.floor(g.R(2.2, 3), clamp(g.r.gy + g.I(-1, 1) * .8, 0, 2)); g.coins(a + 1.1, g.r.gy + .8, 2, .6); } g.gap(1.7); g.floor(3); },
+};
+const FIRST = ['walkers', 'pit', 'spikes', 'stairs', 'wall', 'tunnel'];
+
+// ---- the run ----
+// from: { dist, coins, boss } of the stretch before
+export function newRun(who, seed = Math.random() * 4294967296 | 0, from = {}) {
+  const W = RUNNER[who], r = { who, seed: seed | 0, t: 0, base: from.dist || 0, coins: from.coins || 0, boss: from.boss || 0, d: 0, e: 0, o: [], gx: -8, gy: 0, lastG: null, bag: [], len: from.len || 130 + 20 * Math.min(4, from.boss || 0), gate: null, top: 0, over: null, ev: [], only: from.only,
+    p: { x: 0, y: 0, vx: 0, vy: 0, face: 1, on: null, air: 0, buf: 0, low: false, act: null, wait: 0, hang: null, half: W.half, h: W.tall, land: 9, st: 0 } };
+  r.d = hard(r, 0); new Course(r).floor(17); if (!r.base) for (let i = 0; i < 5; i++) r.o.push({ k: 'coin', x: 5 + i * .7, y: .8 }); build(r); r.p.on = r.o[0]; return r;
+}
+export const dist = (r) => r.base + Math.max(0, Math.floor(r.top)), hard = (r, x) => clamp((r.base + x) / 900);
+function build(r) {
+  const g = new Course(r); while (r.gx < r.p.x + RULES.ahead && !r.gate) {
+    if (r.gx > r.len) { const x = g.floor(16); r.gate = g.add({ k: 'gate', x: x + 6, y: r.gy }); break; }
+    r.d = hard(r, r.gx); r.e = clamp((r.base + r.gx - 900) / 1600); if (!r.bag.length) { r.bag = r.only || (r.base + r.gx < 60 ? [...FIRST] : Object.keys(PIECES)); r.bag = r.bag.map((k) => [g.R(), k]).sort((a, b) => a[0] - b[0]).map((a) => a[1]); if (r.bag.at(-1) === r.was && r.bag.length > 1) r.bag.reverse(); } PIECES[r.was = r.bag.pop()](g, r.d);
+  }
+}
+// a copy to look ahead with. What never changes is shared
+const FIX = { ground: 1, crate: 1, plat: 1, lift: 1, spikes: 1, bag: 1, hook: 1, gate: 1 };
+export function copy(r) { const m = new Map(), o = r.o.map((q) => { if (FIX[q.k]) return q; const c = { ...q }; m.set(q, c); return c; }), p = { ...r.p, act: r.p.act && { ...r.p.act }, hang: r.p.hang && { ...r.p.hang } }; p.on = m.get(p.on) || p.on; return { ...r, o, p, bag: [...r.bag], ev: [], lastG: r.lastG && (o[o.indexOf(r.lastG)] || r.lastG) }; }
+
+const solid = (o) => o.k === 'crate' || o.k === 'ground' || (o.k === 'wall' && !o.gone), boxOf = (o) => (o.k === 'ground' ? [o.x0, o.x1, DEEP, o.y] : [o.x0, o.x1, o.y0, o.y1]);
+const near = (o, x) => (o.x0 !== undefined ? o.x1 > x - 3 && o.x0 < x + 3 : o.k === 'lift' ? Math.abs(o.cx - x) < 4 : Math.abs(o.x - x) < 4);
+const blocked = (r, x0, x1, y0, y1) => r.o.some((o) => { if (!solid(o)) return false; const b = boxOf(o); return b[0] < x1 && b[1] > x0 && b[2] < y1 && b[3] > y0; });
+// the ring that the tongue can reach
+export function ring(r) { const p = r.p; if (r.who !== 'quibbo' || p.hang) return null; let best = null, n = 9; for (const o of r.o) if (o.k === 'hook') { const dx = (o.x - p.x) * p.face, dy = o.y - p.y - 1.3, l = Math.hypot(dx, dy); if (dx > -.2 && dy > .8 && l < RULES.hook && l < n) { n = l; best = o; } } return best; }
+
+// inp: { x: -1 0 1, jump, act: held down; pj, pa: just pressed }
+export function step(r, inp) {
+  const p = r.p, W = RUNNER[r.who], ev = r.ev = [], say = (k, o = {}) => ev.push({ k, x: p.x, y: p.y, ...o }); if (r.over) return ev; r.t++; build(r); if (r.t % 60 === 0) r.o = r.o.filter((o) => (o.x1 ?? (o.k === 'lift' ? o.cx : o.x)) > r.top - 22);
+  if (p.wait > 0) p.wait--; p.land++; if (inp.pj) p.buf = RULES.buffer; else if (p.buf > 0) p.buf--; const was = p.on; let carry = 0;
+  // the thing they stand on takes them along
+  if (was?.k === 'lift') { const a = liftAt(was, r.t - 1), b = liftAt(was, r.t); carry = b[0] - a[0]; p.y = b[1]; }
+  // ---- the skill ----
+  const grounded = !!p.on; if (r.who === 'quibbo') {
+    if (p.hang) return swing(r, inp, say); const q = p.act; if (q) { q.t++; if (q.t < 9) { const e = r.o.find((o) => beast(o) && (o.X ?? o.x) * p.face > p.x * p.face - .2 && ((o.X ?? o.x) - p.x) * p.face < RULES.snapReach * Math.min(1, q.t / 5) && Math.abs((o.Y ?? o.y) + .3 - p.y - .9) < 1.1); if (e && !q.got) { q.got = 1; q.far = Math.abs((e.X ?? e.x) - p.x); kill(r, e, say, 'snap'); } } if (q.t >= RULES.snap) p.act = null; }
+    if (inp.pa && !p.hang) { const h = ring(r); if (h) { const dx = p.x - h.x, dy = p.y + 1.3 - h.y; p.hang = { x: h.x, y: h.y, L: Math.hypot(dx, dy), a: Math.atan2(dx * p.face, -dy), t: 0 }; p.on = p.act = null; say('swing'); return swing(r, inp, say); } if (!p.act && !p.wait) { p.act = { k: 'snap', t: 0 }; p.wait = RULES.snap + 6; say('snap'); } }
+  } else if (r.who === 'glubbok') {
+    if (!p.low && inp.act && (grounded || p.air < 4) && !p.wait) { p.low = true; p.lt = 0; p.h = W.low; say('puddle'); }
+    if (p.low) { p.lt++; const free = !blocked(r, p.x - p.half, p.x + p.half, p.y + .02, p.y + W.tall); if (free && (!inp.act || p.lt > RULES.puddle || p.air > 10)) { p.low = false; p.h = W.tall; p.wait = RULES.puddleWait; p.act = { k: 'rise', t: 0 }; for (const e of r.o) if (beast(e) && Math.abs((e.X ?? e.x) - p.x) < .95 && Math.abs((e.Y ?? e.y) - p.y) < 1.6) kill(r, e, say, 'geyser'); say('rise'); } }
+    if (p.act && ++p.act.t > 14) p.act = null;
+  } else {
+    if (inp.pa && !p.act && !p.wait) { p.act = { k: 'roll', t: 0 }; p.h = W.low; if (inp.x) p.face = inp.x; say('roll'); }
+    if (p.act) { p.act.t++; const free = !blocked(r, p.x - p.half, p.x + p.half, p.y + .02, p.y + W.tall); if ((p.act.t > RULES.roll || (p.act.t > 6 && inp.x === -p.face)) && free) { p.act = null; p.h = W.tall; p.wait = RULES.rollWait; } }
+  }
+  const roll = p.act?.k === 'roll';
+  // ---- forward and back ----
+  const top = roll ? RULES.rollV : W.v * (p.low ? .85 : 1), want = roll ? p.face * top : inp.x * top, a = grounded ? .0105 : .0068; if (inp.x && !roll) p.face = inp.x; if (roll) p.vx = want; else if (Math.abs(p.vx) > top && Math.sign(p.vx) === inp.x) p.vx *= grounded ? .94 : .992; else p.vx += clamp(want - p.vx, -a * (want ? 1 : 1.25), a * (want ? 1 : 1.25));
+  // ---- up ----
+  if (p.buf && (p.on || p.air < RULES.coyote) && !(p.low && blocked(r, p.x - p.half, p.x + p.half, p.y + .02, p.y + W.tall))) { if (p.low) { p.low = false; p.h = W.tall; p.wait = RULES.puddleWait; } if (roll && !blocked(r, p.x - p.half, p.x + p.half, p.y + .02, p.y + W.tall)) { p.act = null; p.h = W.tall; p.wait = RULES.rollWait; } p.vy = W.jump; p.on = null; p.air = 99; p.buf = 0; p.held = true; say('jump'); }
+  if (!inp.jump) p.held = false; if (!p.on) { p.air++; p.vy = Math.max(-GRAV.max, p.vy - (p.vy > 0 && p.held ? GRAV.up : p.vy > 0 ? GRAV.down * 1.35 : GRAV.down)); } else p.vy = 0;
+  move(r, p.vx + carry, p.vy, say); if (r.over) return ev; if (p.on) p.air = 0; danger(r, say); after(r, say); return ev;
+}
+// on the tongue: always forward, fast in the middle. Lets go by itself at the end, or with the jump
+function swing(r, inp, say) {
+  const p = r.p, h = p.hang; h.t++; h.L += (Math.min(h.L, RULES.rope) - h.L) * .12; const w = .024 + .026 * Math.max(0, Math.cos(h.a)), ox = p.x, oy = p.y; h.a += w; const x = h.x + Math.sin(h.a) * h.L * p.face, y = h.y - Math.cos(h.a) * h.L - 1.3; p.vx = x - ox; p.vy = y - oy;
+  const hit = move(r, x - ox, y - oy, say, true); if (r.over) return r.ev; if (h.a > .92 || hit || (h.t > 8 && inp.pj) || p.on) { if (!p.on) { p.vx = clamp(Math.cos(h.a) * w * h.L * 1.25, .04, .15) * p.face; p.vy = clamp(Math.sin(h.a) * w * h.L + .075, .02, .19); if (hit) p.vx = 0; p.held = true; p.air = 99; } p.hang = null; p.buf = 0; p.wait = 6; say('letgo'); }
+  danger(r, say); after(r, say); return r.ev;
+}
+const beast = (o) => (o.k === 'walker' || o.k === 'spiky' || o.k === 'flyer') && !o.dead;
+function kill(r, e, say, how) { e.dead = 1; e.how = how; e.dt = 0; say('kill', { x: e.X ?? e.x, y: (e.Y ?? e.y) + .3, how, who: e.k }); }
+// moves the body and stops it at everything solid. Gives back whether something was in the way
+function move(r, dx, dy, say, hang) {
+  const p = r.p, roll = p.act?.k === 'roll', S = r.o.filter((o) => near(o, p.x)); let hit = false; const lim = r.top - RULES.back; p.x += dx; if (p.x < lim) { p.x = lim; p.vx = Math.max(0, p.vx); }
+  for (const o of S) { if (!solid(o)) continue; const b = boxOf(o); if (b[0] >= p.x + p.half || b[1] <= p.x - p.half || b[2] >= p.y + p.h || b[3] <= p.y + .001) continue;
+    if (o.k === 'wall' && roll) { o.gone = 1; say('smash', { x: (o.x0 + o.x1) / 2, y: (o.y0 + o.y1) / 2, o }); continue; }
+    if (b[3] - p.y < .22 && p.vy <= .02 && !hang && !blocked(r, p.x - p.half, p.x + p.half, b[3] + .001, b[3] + p.h)) { p.y = b[3]; continue; }
+    // from which side did they come?
+    if (dx > 0 && p.x - dx + p.half <= b[0] + .03) p.x = b[0] - p.half; else if (dx < 0 && p.x - dx - p.half >= b[1] - .03) p.x = b[1] + p.half; else continue; if (roll && !hit) { p.act = null; p.wait = RULES.rollWait; if (!blocked(r, p.x - p.half, p.x + p.half, p.y + .02, p.y + RUNNER.rukko.tall)) p.h = RUNNER.rukko.tall; else p.act = { k: 'roll', t: 99 }; say('bump'); } p.vx = 0; hit = true; }
+  const y0 = p.y, stood = p.on; p.y += dy; p.on = null;
+  for (const o of S) { let b; if (solid(o)) b = boxOf(o); else if (o.k === 'plat' || (o.k === 'crumble' && !(o.n > 26))) b = [o.x0, o.x1, null, o.y]; else if (o.k === 'lift') { const [x, y] = liftAt(o, r.t); b = [x - o.w / 2, x + o.w / 2, null, y]; } else continue;
+    if (b[0] >= p.x + p.half || b[1] <= p.x - p.half) continue;
+    if (dy <= 0 && y0 >= b[3] - (b[2] === null ? (o.k === 'lift' ? .06 : .03) : .25) && p.y <= b[3] + (stood === o ? .02 : 0)) { p.y = b[3]; p.on = o; }
+    else if (b[2] !== null && dy > 0 && y0 + p.h <= b[2] + .05 && p.y + p.h > b[2]) { p.y = b[2] - p.h; p.vy = 0; hit = true; } }
+  if (p.on && !stood) { p.land = 0; say('land', { v: -dy }); } if (p.on) p.vy = 0; if (p.y < -3.2) { r.over = 'pit'; say('die', { how: 'pit' }); } return hit;
+}
+// what hurts
+function danger(r, say) {
+  const p = r.p, low = r.who === 'glubbok' && p.low, roll = p.act?.k === 'roll', m = .07, a = [p.x - p.half + m, p.x + p.half - m, p.y + .03, p.y + p.h - .1], over = (x0, x1, y0, y1) => x0 < a[1] && x1 > a[0] && y0 < a[3] && y1 > a[2], dead = (how) => { if (r.over) return; r.over = how; say('die', { how }); };
+  for (const o of r.o) {
+    if (o.dt !== undefined) o.dt++;
+    if (o.k === 'coin') { if (!o.got && Math.abs(o.x - p.x) < p.half + .28 && o.y > p.y - .25 && o.y < p.y + Math.max(p.h, .6) + .25) { o.got = 1; r.coins++; say('coin', { x: o.x, y: o.y }); } continue; }
+    if (o.k === 'crumble') { if (p.on === o && !o.n) { o.n = 1; say('crack', { x: (o.x0 + o.x1) / 2, y: o.y }); } else if (o.n) { if (++o.n > 170) o.n = 0; } continue; }
+    if (o.k === 'gate') { if (p.x > o.x && !r.over) { r.over = 'gate'; say('gate'); } continue; }
+    if (o.k === 'spikes') { if (!low && over(o.x0 + .14, o.x1 - .14, o.y, o.y + .30)) dead('spikes'); continue; }
+    if (o.k === 'bag') { if (Math.abs(o.x - p.x) > 4) continue; const q = bagAt(o, r.t), bx = o.x + Math.sin(q) * 1.95, by = o.y - Math.cos(q) * 1.95; if (!low && over(bx - .26, bx + .26, by - .36, by + .36)) dead('bag'); continue; }
+    if (!BEAST[o.k]) continue; if (o.dead) continue; const [hw, hh] = BEAST[o.k];
+    if (o.k === 'flyer') [o.X, o.Y] = flyAt(o, r.t); else if (Math.abs(o.x - p.x) < 15) { o.x += o.dir * o.v; if (o.x < o.a) { o.x = o.a; o.dir = 1; } if (o.x > o.b) { o.x = o.b; o.dir = -1; } }
+    const x = o.X ?? o.x, y = o.Y ?? o.y; if (!over(x - hw, x + hw, y + .02, y + hh)) continue; if (low) continue; if (roll) { kill(r, o, say, 'roll'); continue; }
+    if (o.k !== 'spiky' && !p.on && !p.hang && p.vy < 0 && p.y - p.vy > y + hh * .45) { kill(r, o, say, 'stomp'); p.vy = .135; p.held = true; p.air = 99; p.y = Math.max(p.y, y + hh); continue; } dead(o.k);
+  }
+}
+function after(r) { if (r.p.x > r.top) r.top = r.p.x; r.d = hard(r, r.top); }

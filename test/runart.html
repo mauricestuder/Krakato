@@ -1,0 +1,10 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>..</title><style>@font-face{font-family:Krakato;src:url(../fonts/krakato.woff2)}html,body{margin:0;background:#f5eee3}canvas{display:block}</style></head><body><script type="module">
+// all pictures of the run mode with a grid of 1 m: runart.html?t=ring or temple, &n=name,name for some of them, &bg=1 with the arena behind
+import { PPM, SPRITES, sheet } from '../js/runart.js'; await document.fonts.load('20px Krakato');
+const q = new URLSearchParams(location.search), t = q.get('t') || 'ring', N = q.get('n')?.split(',') || Object.keys(SPRITES), c = document.createElement('canvas'), k = +(q.get('k') || .75); c.width = innerWidth; c.height = innerHeight; document.body.append(c); const x = c.getContext('2d');
+if (q.get('bg')) { const i = new Image(); i.src = `../img/${t}.webp`; await i.decode(); x.drawImage(i, 0, 0, innerWidth, innerHeight); } x.scale(k, k);
+const W = innerWidth / k; let X = 16, Y = 10, H = 0; x.imageSmoothingQuality = 'high';
+for (const n of N) { const s = SPRITES[n], seam = /plat|lift|crumble|spikes|ground(Top|Fill)|wall/.test(n), F = sheet(n, t), L = n === 'spikes' ? [F[0], F[0], F[0]] : /plat|lift|crumble/.test(n) ? [F[0], F[1], F[1], F[2]] : /ground(Top|Fill)/.test(n) ? [F[0], F[0]] : F, w = L.length * (s.w * PPM + (seam && n !== 'wall' ? 0 : 14)) + 18; if (X + w > W) { X = 16; Y += H + 26; H = 0; }
+  x.fillStyle = '#887'; x.font = '15px sans-serif'; x.fillText(n, X, Y + 12); let u = X; for (const f of L) { const ax = u + s.ax * PPM, ay = Y + 16 + (s.h - s.ay) * PPM; x.strokeStyle = '#c55a'; x.lineWidth = 1; x.beginPath(); x.moveTo(u, ay); x.lineTo(u + s.w * PPM, ay); if (!seam) { x.moveTo(ax, Y + 16); x.lineTo(ax, Y + 16 + s.h * PPM); } x.stroke(); x.drawImage(f, u, Y + 16); u += s.w * PPM + (seam && n !== 'wall' ? 0 : 14); } X += w; H = Math.max(H, s.h * PPM); }
+document.title = 'ok';
+</script></body></html>

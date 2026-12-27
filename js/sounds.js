@@ -98,6 +98,10 @@ export const sfx = {
   scrape(k = 0) { noise(.30, { f: 2700 + k * 220, to: 1900 + k * 160, vol: .55, q: 4, a: .05 }); tone(1500 + k * 120, .26, { type: 'sawtooth', vol: .04, to: 1180 + k * 90, a: .05 }); grind(.25, .16); pebbles(2, .10, .12, .15); },
   // the air goes out of the fist like out of a balloon
   deflate(d) { for (let i = 0; i < 12; i++) tone(520 - i * 26 + (i % 2) * 90, d / 12 + .02, { type: 'sawtooth', vol: .07, to: 420 - i * 24 + (i % 3) * 60, cut: 1700, at: i * d / 12 }); noise(d, { f: 1500, to: 420, vol: .30, q: 1.6, a: .03 }); glorp(120, .24, .24, { to: 80, at: d - .1 }); },
+  // ---- the endless run ----
+  coin(n = 0) { const f = 988 * 2 ** ([0, 2, 4, 7, 9, 12][Math.min(5, n)] / 12); tone(f, .07, { type: 'triangle', vol: .11 }); tone(f * 1.335, .22, { type: 'triangle', vol: .11, at: .06, wet: .2 }); },
+  stomp(who) { thump(130, .16, .6); noise(.09, { f: 700, to: 240, vol: .4, q: .9 }); if (who === 'flyer') noise(.22, { f: 900, to: 260, vol: .2, q: 5 }); else tone(340, .16, { type: 'triangle', vol: .16, to: 120, at: .02 }); },
+  crumble() { for (let i = 0; i < 5; i++) crack(r(600, 1500), .16, i * .05); }, gate() { for (const [f, at] of [[262, 0], [330, .1], [392, .2], [523, .3]]) tone(f, .5, { type: 'triangle', vol: .16, at, wet: .3 }); },
   whistle(d) { tone(1900, d, { type: 'triangle', vol: .15, to: 420, a: .1, wet: .2 }); tone(1910, d, { vol: .08, to: 425, a: .1 }); noise(d, { f: 2600, to: 700, vol: .14, q: 3, a: d * .7 }); },
 
   // ---- the fight itself ----
