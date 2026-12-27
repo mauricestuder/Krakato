@@ -38,7 +38,7 @@ function stone(R, half, round, n, m0) {
 }
 
 // builds one shape out of many stones. make(S, A): S puts a stone at a place, A along a line
-function shape(names, lo, hi, make, extra) {
+export function shape(names, lo, hi, make, extra) {
   const fill = { p: [], n: [], a: [], b: [], ix: [] }, hull = { p: [], n: [], a: [], b: [], ix: [] }, all = []; let seed = 7;
   // part: 0 stone, 2 rope, 4 eye, 5 dark. moss: [the way it looks where moss grows, how far around that]
   const S = (bone, c, h, o = {}) => {
@@ -59,7 +59,12 @@ function shape(names, lo, hi, make, extra) {
 // the big ball: many stones around a middle
 const ballOf = (S, bone, C, r) => { const N = 17, q = new THREE.Quaternion(), R = rnd(77); S(bone, C, [r * .80, r * .80, r * .80], { round: 1, n: 6, few: 8 }); for (let i = 0; i < N; i++) { const y = 1 - (i + .5) / N * 2, a = i * 2.39996, k = Math.sqrt(1 - y * y), d = V(Math.cos(a) * k, y, Math.sin(a) * k), w = r * (.40 + R() * .10); q.setFromUnitVectors(V(0, 1, 0), d); S(bone, C.clone().addScaledVector(d, r * .69), [w, r * .29, w * (.86 + R() * .2)], { q: q.clone(), round: .75, n: 11, few: 8, moss: i % 3 === 1 ? [d.clone().add(V(R() - .5, R() - .5, R() - .5)).toArray(), .80] : null }); } };
 
-const build = () => shape(NAMES, V(-1.4, -.1, -.8), V(1.4, 2.1, .9), (S, A) => {
+// don: Don Blingo, the boss of the story. The same bones, but out of gold bars, with a hat, a moustache and a bow tie
+const build = (don) => shape(NAMES, V(-1.4, -.1, -.8), V(1.4, 2.1, .9), (S, A) => {
+  if (don) { const S0 = S, A0 = A, bar = (o = {}) => ({ ...o, round: (o.round ?? .5) * .22, moss: null }); S = (b, c, h, o) => S0(b, c, h, bar(o)); A = (b, p, q, w, z, o) => A0(b, p, q, w, z, bar(o));
+    S0('head', [0, 1.880, .115], [.300, .024, .270], { round: 1, part: 7, n: 18 }); S0('head', [0, 2.055, .100], [.178, .180, .168], { round: .75, part: 7, form: (p) => { const k = 1 + p.y * .55; p.x *= k; p.z *= k; } }); S0('head', [0, 1.935, .104], [.176, .034, .166], { round: 1, part: 8, n: 14 });
+    for (const s of [1, -1]) { A0('head', V(s * .010, 1.612, .372), V(s * .135, 1.592, .345), .034, .030, { round: 1, part: 7, big: -.3 }); A0('head', V(s * .120, 1.594, .348), V(s * .190, 1.652, .300), .024, .022, { round: 1, part: 7, big: -.5 }); S0('chest', [s * .098, 1.415, .345], [.085, .070, .034], { round: .5, part: 8, r: [0, s * 14, 0], form: (p) => { p.y *= .45 + Math.abs(p.x + s * .085) * 5; } }); S0('fore' + (s > 0 ? 'L' : 'R'), at('hand' + (s > 0 ? 'L' : 'R')).add(V(0, .035, 0)), [.175, .040, .215], { round: .9, part: 11 }); } S0('chest', [0, 1.415, .365], [.032, .036, .026], { round: .8, part: 8 });
+    for (const y of [1.30, 1.20]) S0('chest', [0, y, .315], [.030, .030, .020], { round: 1, part: 7, n: 8 }); }
   const on = (p, q, t) => p.clone().lerp(q, t);
   // body: the dark middle, the belly, two big stones for the chest, the back in one piece
   S('hips', [0, .765, -.01], [.215, .125, .175], { round: .7, part: 5 }); S('spine', [0, 1.02, -.02], [.30, .16, .21], { round: .7 }); S('spine', [0, 1.075, .15], [.155, .110, .085], { round: .5 });
@@ -85,16 +90,17 @@ const build = () => shape(NAMES, V(-1.4, -.1, -.8), V(1.4, 2.1, .9), (S, A) => {
   const H = NAMES.indexOf('head'); for (const s of [1, -1]) { const i0 = fill.b.length, z = (x) => .364 - x * .36; for (const [x, y, e] of [[.026, 1.655, 0], [.062, 1.630, 0], [.116, 1.640, 0], [.150, 1.712, 0], [.086, 1.690, 0], [.086, 1.662, 1]]) { fill.p.push(s * x, y, z(x)); fill.n.push(0, .5, .86); fill.a.push(e, 1, 1, 4); fill.b.push(H); } for (let i = 0; i < 5; i++) fill.ix.push(i0 + 5, i0 + i, i0 + (i + 1) % 5); }
   // the rope: two thick strands twisted around each other, in a ring around the waist
   const N = 120, M = 14, B = NAMES.indexOf('hips'), T = 9, P = (i, j) => { const u = i / N * PI * 2, v = j / M * PI * 2, k = 1 + .26 * Math.abs(Math.cos(v - u * T)), r = .056 * k, cx = Math.sin(u), cz = Math.cos(u); return V(cx * (.300 + r * Math.cos(v)), .905 + r * Math.sin(v) + Math.sin(u * 2 + 1) * .006, cz * (.232 + r * Math.cos(v)) - .015); }, nor = (i, j) => P(i + .5, j).sub(P(i - .5, j)).cross(P(i, j + .5).sub(P(i, j - .5))).normalize();
-  for (const d of [fill, hull]) { const o = d.b.length, q = (a, b) => o + a * (M + 1) + b; for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { const n = nor(i, j), p = P(i, j); d.p.push(p.x, p.y, p.z); d.n.push(n.x, n.y, n.z); d.a.push(Math.abs(Math.cos(j / M * PI * 2 - i / N * PI * 2 * T)), 1, 1, 2); d.b.push(B); if (i < N && j < M) d.ix.push(q(i, j), q(i + 1, j), q(i, j + 1), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1)); } }
+  for (const d of [fill, hull]) { const o = d.b.length, q = (a, b) => o + a * (M + 1) + b; for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { const n = nor(i, j), p = P(i, j); d.p.push(p.x, p.y, p.z); d.n.push(n.x, n.y, n.z); d.a.push(Math.abs(Math.cos(j / M * PI * 2 - i / N * PI * 2 * T)), 1, 1, don ? 8 : 2); d.b.push(B); if (i < N && j < M) d.ix.push(q(i, j), q(i + 1, j), q(i, j + 1), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1)); } }
 });
 
 // stone in two colours with a hard edge, thin cracks here and there, moss with a darker rim
 const FRAG = `
-  uniform float glow;
+  uniform float glow, don;
   void main(){
     vec3 n = normalize(vN), r = vR, c; float part = floor(vA.w + .5), t = (dot(n, normalize(light + vec3(-.10, .30, -.10))) * .5 + .5) * mix(.7, 1., vA.y), n1 = ns(r * 9.), n2 = ns(r * 27. + 5.);
     if (part < .5) {
       float s = t + (n1 - .5) * .05; c = mix(${hex('#4a403f')}, ${hex('#5f5250')}, band(s, .20)); c = mix(c, ${hex('#a08a73')}, band(s, .70)); c = mix(c, ${hex('#b19c83')}, band(s + n2 * .10, 1.02) * .7);
+      if (don > .5) { c = mix(${hex('#7d4a1a')}, ${hex('#c4842a')}, band(s, .22)); c = mix(c, ${hex('#efb63a')}, band(s, .62)); c = mix(c, ${hex('#ffe48c')}, band(s + n2 * .06, .97)); }
       c *= 1. - .10 * band(ns(vec3(r.x * 15. + r.y * 6., r.y * 40., r.z * 15.) + 3.), .84);
       float on = ns(r * 4.3 + 31.) - .58, k = abs(fract(dot(r, vec3(1.3, .9, 1.1)) * 1.9 + ns(r * 6. + 11.) * .75) - .5); k = k / max(fwidth(k), 1e-4) * length(fwidth(r)) * .7; if (on > 0.) c = mix(${hex(INK)}, c, band(k, min(.0055, on * .05)));
       float m = vA.x + (n1 - .5) * .62 + (n2 - .5) * .20; if (vA.x > -5.) { vec3 g = mix(${hex('#56672c')}, ${hex('#8d9c38')}, band(t + (n2 - .5) * .12, .62)); g = mix(g, ${hex('#a3b04a')}, band(t * .5 + n2 * .6, .93)); c = mix(c, c * .55, band(m, -.035)); c = mix(c, mix(${hex('#4b5a28')}, g, band(m, .055)), band(m, 0.)); }
@@ -103,16 +109,21 @@ const FRAG = `
     else if (part < 2.5) { float s = t + n2 * .06; c = mix(${hex('#7a5232')}, ${hex('#b8874c')}, band(s, .44)); c = mix(c, ${hex('#d9ad6a')}, band(s, .74)); c = mix(${hex(INK)}, c, band(vA.x, .24)); }
     else if (part < 4.5) { c = mix(${hex('#7a0f48')}, ${hex('#d11f7c')}, band(vA.x, .22)); c = mix(c, ${hex('#f060a8')}, band(vA.x, .72)); c = mix(${hex('#2a1c22')}, c, glow); t = .9; }
     else if (part < 5.5) c = mix(${hex('#352f2d')}, ${hex('#4c4541')}, band(t + n1 * .05, .52));
-    else { c = ${hex('#1e1917')}; t = .1; }
+    else if (part < 6.5) { c = ${hex('#1e1917')}; t = .1; }
+    else if (part < 7.5) { c = mix(${hex('#211d2a')}, ${hex('#393448')}, band(t + n1 * .05, .60)); c = mix(c, ${hex('#665f7e')}, band(t + n2 * .06, .98)); }
+    else if (part < 8.5) { c = mix(${hex('#74202c')}, ${hex('#c23a38')}, band(t + n1 * .05, .46)); c = mix(c, ${hex('#e8705a')}, band(t + n2 * .06, .92)); }
+    else if (part < 9.5) { c = mix(${hex('#20264a')}, ${hex('#33427c')}, band(t + n1 * .05, .46)); c = mix(c, ${hex('#5d76b8')}, band(t + n2 * .06, .94)); gl_FragColor = vec4(mix(c * tint, vec3(1., .98, .93), flash), 1.); if (duo > .5) gl_FragColor = vec4(finish(c, t), 1.); return; }
+    else if (part < 10.5) { c = mix(${hex('#9a5c1e')}, ${hex('#efb63a')}, band(t + n1 * .05, .42)); c = mix(c, ${hex('#ffe89a')}, band(t + n2 * .06, .88)); }
+    else { c = mix(${hex('#a89c8c')}, ${hex('#f3e9d2')}, band(t + n1 * .05, .45)); }
     gl_FragColor = vec4(finish(c, t), 1.);
   }`;
-const LINE = .019; let geo, rockGeo;
-const figure = (g, B, n, o) => { const m = figureMats({ B: { value: B }, lo: { value: g.lo }, hi: { value: g.hi }, glow: { value: 1 }, line: { value: LINE } }, n, FRAG); for (const [q, k] of [[g.fill, m.fill], [g.hull, m.hull]]) { const x = new THREE.Mesh(q, k); x.frustumCulled = false; o.add(x); } return m; };
+const LINE = .019; let geo, rockGeo, donGeo;
+export const figure = (g, B, n, o, line = LINE, don = 0) => { const m = figureMats({ B: { value: B }, lo: { value: g.lo }, hi: { value: g.hi }, glow: { value: 1 }, don: { value: don }, line: { value: line } }, n, FRAG); for (const [q, k] of [[g.fill, m.fill], [g.hull, m.hull]]) { const x = new THREE.Mesh(q, k); x.frustumCulled = false; o.add(x); } return m; };
 
 export const SIZE = 1.12;
 export class Golem {
-  constructor() {
-    geo ||= build(); this.rig = new Rig(BODY, false, [1.35, 1.30], [1, 1, 1.12], { r: .15, fore: .13, head: .13, body: .20, leg: .12, hand: .20 }); this.B = this.rig.matrices([]); this.o = new THREE.Group(); this.t = 0; this.turn = 0; this.m = figure(geo, this.B, NAMES.length, this.o);
+  constructor(don) {
+    if (don) donGeo ||= build(true); else geo ||= build(); this.rig = new Rig(BODY, false, [1.35, 1.30], [1, 1, 1.12], { r: .15, fore: .13, head: .13, body: .20, leg: .12, hand: .20 }); this.B = this.rig.matrices([]); this.o = new THREE.Group(); this.t = 0; this.turn = 0; this.m = figure(don ? donGeo : geo, this.B, NAMES.length, this.o, LINE, don ? 1 : 0);
     this.sh = new Streaks(this.o, 2); this.o.scale.setScalar(SIZE);
   }
   apply(P, dt = 0) {

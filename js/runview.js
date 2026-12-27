@@ -1,10 +1,10 @@
-// The picture of the endless run: the moving backdrop, everything on the course, the running figure, the camera and the display at the top. What happens is in run.js.
+// The picture of the way through the tower: the rooms, everything on the course, the running figure, the camera and the display at the top. What happens is in run.js.
 import * as THREE from 'three';
 import { AT, pose, sample, mix } from './pose.js';
 import { act, state, stance } from './moves.js';
 import { PPM, SPRITES, sheet } from './runart.js';
-import { RUNNER, bagAt, dist, flyAt, liftAt, ring } from './run.js';
-import { DUO, Stage, fetchPlace, mat, soft } from './stage.js';
+import { ROOMS, RUNNER, bagAt, flyAt, jetAt, liftAt, part, ring } from './run.js';
+import { AIR, DUO, Room, WALL, fetchPlace, mat, soft } from './stage.js';
 import { shader } from './fx.js';
 import { INK } from './pen.js';
 
@@ -29,10 +29,10 @@ function strip(name, theme, x0, x1, y0, h, order) { const s = SPRITES[name], g =
 // ---- everything on the course ----
 const EDGE = .3;
 class Things {
-  constructor(scene, theme) { this.o = new THREE.Group(); scene.add(this.o); this.theme = theme; this.map = new Map(); }
+  constructor(scene, theme, I) { this.o = new THREE.Group(); scene.add(this.o); this.theme = theme; this.map = new Map(); this.tile = seam(soft(new THREE.Texture(I.floor))); }
   make(o) {
     const T = this.theme, S = (n, q) => { const s = new Sprite(this.o, n, T, q); L.push(s); return s; }, L = [], x = o.x0, w = o.x1 - o.x0;
-    if (o.k === 'ground') return this.ground(o, L); if (o.k === 'coin') S('coin', { order: 6, z: .25 }).at(o.x, o.y); if (o.k === 'hook') S('hook', { order: 5, z: -.6 }).at(o.x, o.y); if (o.k === 'gate') S('gate', { order: -4, z: -.9 }).at(o.x, o.y);
+    if (o.k === 'ground') return this.ground(o, L); if (o.k === 'coin') S('coin', { order: 6, z: .25 }).at(o.x, o.y); if (o.k === 'hook') S('hook', { order: 5, z: -.6 }).at(o.x, o.y); if (o.k === 'gate') S('gate', { order: -4, z: -.9 }).at(o.x, o.y); if (o.k === 'check') S('check', { order: -3, z: -.6 }).at(o.x, o.y); if (o.k === 'jet') S('jet', { order: 7.5, z: .3 }).at(o.x, o.y);
     if (o.k === 'crate') for (let i = 0; i < w - .01; i++) for (let j = 0; j < o.y1 - o.y0 - .01; j++) S('crate', { order: 3 + j * .01 }).at(x + i, o.y0 + j);
     if (o.k === 'wall') for (let j = 0; j < o.y1 - o.y0 - .01; j++) S('wall', { order: 3 + j * .01, frame: j % 2 }).at(x, o.y0 + j);
     if (o.k === 'spikes') for (let i = 0; i < w - .01; i++) S('spikes', { order: 3, z: .3 }).at(x + i, o.y); if (o.k === 'bag') S('bag', { order: 7, z: .3 });
@@ -41,6 +41,9 @@ class Things {
   }
   ground(o, L) {
     const T = this.theme, g = new THREE.Group(), s = SPRITES.groundTop, up = s.h - (s.h - s.ay), over = s.h - s.ay, h = s.h; this.o.add(g); const top = strip('groundTop', T, o.x0, o.x1, o.y + over - h, h, 1), fill = strip('groundFill', T, o.x0, o.x1, o.y - 9, 9 + over - h + .01, .5); g.add(top, fill); void up;
+    { const W = o.x1 - o.x0, q = new THREE.PlaneGeometry(W, -WALL - .3), u = q.attributes.uv; for (let i = 0; i < 4; i++) { u.setX(i, (i % 2 ? o.x1 : o.x0) / 10); u.setY(i, i < 2 ? .975 : .975 - (-WALL - .3) / 8); } const m = new THREE.Mesh(q, mat(this.tile)); m.rotation.x = -Math.PI / 2; m.position.set((o.x0 + o.x1) / 2, o.y + .01, (WALL - .3) / 2); m.renderOrder = -6; g.add(m);
+      // the back of a higher or lower floor is dark, so the edge can be seen
+      if (o.y > .1) { const b = new THREE.Mesh(PLANE, new THREE.MeshBasicMaterial({ color: AIR[T], depthWrite: false })); b.scale.set(W, o.y + 4, 1); b.position.set((o.x0 + o.x1) / 2, (o.y - 4) / 2, WALL + .02); b.renderOrder = -8; g.add(b); } }
     // the ends. Later pieces of floor lie next to this one only if they are higher or lower
     for (const e of [0, 1]) for (const i of [0, 1]) { const q = new Sprite(g, 'groundEnd', T, { order: 1.5, z: -.31, flip: !!e, frame: i }); q.at(e ? o.x1 : o.x0, o.y - i * 1); }
     L.push({ drop() { top.geometry.dispose(); fill.geometry.dispose(); g.traverse((m) => m.material?.dispose()); g.removeFromParent(); } }); L.x1 = o.x1; return L;
@@ -50,6 +53,7 @@ class Things {
     const seen = new Set(); for (const o of r.o) {
       const a = o.x0 ?? (o.k === 'lift' ? o.cx - 2 : o.x - 2), b = o.x1 ?? a + 4; if (b < cx - wide || a > cx + wide) continue; let L = this.map.get(o); if (L && L.x1 !== undefined && L.x1 !== o.x1) { L.forEach((s) => s.drop()); L = null; } if (!L) this.map.set(o, L = this.make(o)); seen.add(o); const s = L[0];
       if (o.k === 'coin') { if (o.got) { s.m.visible = false; continue; } s.frame(Math.floor(t * 7 + o.x) % 4); s.at(o.x, o.y + Math.sin(t * 3 + o.x) * .04); }
+      else if (o.k === 'check') { s.frame(o.on ? 1 : 0); s.turn = Math.sin(t * 2.2) * .025; s.at(o.x, o.y); } else if (o.k === 'jet') { const j = jetAt(o, r.t); s.frame(j === 2 ? 2 + Math.floor(t * 12) % 2 : j); }
       else if (o.k === 'hook') { s.frame(o === lit ? 1 : 0); s.turn = Math.sin(t * 1.6 + o.x) * .05; s.at(o.x, o.y); } else if (o.k === 'bag') { s.turn = bagAt(o, r.t + this.al); s.at(o.x, o.y); }
       else if (o.k === 'lift') { const [x, y] = liftAt(o, r.t + this.al); for (const q of L) q.at(x - o.w / 2 + q.dx, y); }
       else if (o.k === 'crumble') { const n = o.n, gone = n > 26, f = gone ? (n - 26) / 60 : 0; for (const q of L) { q.m.visible = f * 60 < 40 || n > 150; q.turn = gone && n < 150 ? (q.dx - .8) * f : 0; q.at(o.x0 + q.dx + (n && !gone ? Math.sin(n * 2.1 + q.dx * 9) * .025 : 0), n > 150 ? o.y - (170 - n) * .01 : o.y - 9 * f * f); } }
@@ -66,26 +70,15 @@ class Things {
     if (o.k === 'flyer') { const [x, y] = flyAt(o, r.t + this.al); s.frame(Math.floor(t * 18) % 2); s.at(x, y + .25); return; }
     s.flip = o.dir > 0; s.frame(Math.floor(t * 6 + o.a) % 2); s.k = [1, 1 + Math.abs(Math.sin(t * 9 + o.a)) * .05]; s.at(o.x, o.y);
   }
-  clear() { for (const L of this.map.values()) L.forEach((s) => s.drop()); this.map.clear(); this.o.removeFromParent(); }
+  clear() { for (const L of this.map.values()) L.forEach((s) => s.drop()); this.map.clear(); this.tile.dispose(); this.o.removeFromParent(); }
 }
 
-// ---- the backdrop: the drawings of the arenas, one behind the other, each moves at its own speed ----
-const LONG = 'varying vec2 v; uniform vec2 off, rep; void main(){ v = uv * rep + off; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
-class Backdrop {
-  constructor(scene, theme, I) {
-    this.o = new THREE.Group(); scene.add(this.o); this.L = []; this.t = 0; const air = theme === 'ring' ? '#2a3547' : '#5d4468'; this.stage = new Stage(this.o, theme); const S = this.stage;
-    // img: w metres wide, its lower edge at y, at the depth z. k: how fast it goes by (0: far away, 1: like the course)
-    const add = (img, w, y, z, k, hz, order, plain) => { const t = soft(new THREE.Texture(img)), h = w * img.height / img.width, W = 60; t.wrapS = plain ? THREE.RepeatWrapping : THREE.MirroredRepeatWrapping; const m = new THREE.Mesh(new THREE.PlaneGeometry(W, h), mat(t, { haze: air, hz })); m.material.uniforms.off = { value: new THREE.Vector2() }; m.material.uniforms.rep = { value: new THREE.Vector2(W / w, 1) }; m.material.vertexShader = LONG; m.position.set(0, y + h / 2, z); m.renderOrder = order; m.frustumCulled = false; this.o.add(m); this.L.push({ m, k: k / w }); };
-    const crowd = (rows, k) => { const m = S.crowd(I.crowd, rows, air, 9); m.renderOrder = -60; m.material.uniforms.wide.value = 26; this.L.push({ c: m, k }); };
-    const cut = (img, w) => { const c = document.createElement('canvas'); c.width = w; c.height = img.height; c.getContext('2d').drawImage(img, -140, 0); return c; };
-    if (theme === 'ring') { add(I.hall, 30, -2.9, -12, .30, .46, -90); crowd([{ z: -9, y: 1.9, x: 26, d: .95, hz: .72 }, { z: -8, y: 1.35, x: 26, d: .92, hz: .64 }, { z: -7, y: .8, x: 26, d: .92, hz: .57 }, { z: -6, y: .25, x: 26, d: .92, hz: .50 }], .46); add(cut(I.front, RINGCUT), 19.6 * RINGCUT / 4038, -.75, -5.6, .46, .42, -50, true); }
-    else { add(I.sky, 40, -1.5, -30, .05, .10, -95); add(I.back, 27, -.2, -12, .28, .46, -90); crowd([{ z: -8, y: 1.35, x: 26, d: 1, hz: .66 }, { z: -7, y: .85, x: 26, d: .95, hz: .60 }, { z: -6, y: .35, x: 26, d: .95, hz: .53 }], .46); add(I.front, 20, -.4, -5.6, .46, .42, -50); }
-    // the dark under the floor
-    const d = new THREE.Mesh(PLANE, new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color(theme === 'ring' ? '#171b24' : '#2a1f33') }, ...DUO }, depthWrite: false, vertexShader: 'void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform vec3 c, duoC; uniform float duo; void main(){ gl_FragColor = vec4(mix(c, duoC, duo), 1.); }' })); d.scale.set(70, 8, 1); d.position.set(0, theme === 'ring' ? -3.6 : -3.9, -5.5); d.renderOrder = -48; this.o.add(d);
-  }
-  update(dt, x, y, cheer) { this.t += dt; const S = this.stage; S.cheer = Math.max(S.cheer, cheer || 0); S.update(dt, null); this.o.position.set(x, y, 0); for (const q of this.L) if (q.m) q.m.material.uniforms.off.value.x = (x * q.k) % 2; else q.c.material.uniforms.roll.value = x * q.k; }
+// ---- the guards that run after you: a cloud of dust with caps in it ----
+class Chase {
+  constructor(scene, theme) { this.o = new THREE.Group(); scene.add(this.o); this.puff = Array.from({ length: 9 }, (_, i) => new Sprite(this.o, 'puff', theme, { order: 9 + (i % 3) * 2, z: .4 + (i % 3) * .1, frame: i % 2 })); this.men = [0, 1, 2, 3, 4].map((i) => { const s = new Sprite(this.o, i % 5 === 3 ? 'flyer' : 'walker', theme, { order: 10 + (i % 3) * 2, z: .45 + (i % 3) * .1, flip: true }); return s; }); }
+  update(x, y, t) { this.o.visible = x !== null; if (x === null) return; this.puff.forEach((s, i) => { const u = (t * 1.3 + i / 9) % 1, k = .8 + Math.sin(u * 3.14) * .8; s.k = [k, k]; s.turn = Math.sin(t * 3 + i) * .2; s.at(x - .5 - (i % 5) * .75 - u * .9, y + .1 + (i % 3) * .55 + u * .5); }); this.men.forEach((s, i) => { const h = Math.abs(Math.sin(t * (7 + i % 3) + i * 1.3)); s.k = i === 3 ? [1.1, 1.1] : [1.35, 1.35 * (.94 + h * .1)]; s.frame(Math.floor(t * 9 + i) % 2); s.turn = -.12 + h * .1; s.at(x - .25 - i * .62, y + (i === 3 ? 2.1 : i % 2 ? .65 : 0) + h * .35); }); }
+  drop() { [...this.puff, ...this.men].forEach((s) => s.drop()); this.o.removeFromParent(); }
 }
-const RINGCUT = 1709;
 
 // ---- the figure ----
 const CYCLE = { quibbo: 2.15, glubbok: 1.75, rukko: 1.7 }, A = pose({}), B = pose({});
@@ -120,27 +113,34 @@ class Rope {
   drop() { this.m.forEach((m) => { m.material.dispose(); m.removeFromParent(); }); }
 }
 
+const floorAt = (r, x) => { let y = 0; for (const o of r.o) if (o.k === 'ground' && o.x0 <= x && o.x1 > x) y = o.y; return y; };
+// a gap in the floor is dark, and darker the deeper it goes
+const pit = (S, name) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(70, 9), new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color(AIR[name]).multiplyScalar(.45) }, ...DUO }, transparent: true, depthWrite: false, vertexShader: 'varying float y; void main(){ y = position.y - 4.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform vec3 c, duoC; uniform float duo; varying float y; void main(){ gl_FragColor = vec4(mix(c, duoC, duo), clamp(.62 - y * .22, 0., 1.)); }' })); m.position.set(0, -4.5, WALL + .01); m.renderOrder = -900; m.frustumCulled = false; S.o.add(m); return S; };
 // ---- all together ----
 export class RunView {
-  // keeps the backdrops, everything else is new for every stretch
+  // keeps the rooms, everything else is new for every try
   constructor(scene) { this.scene = scene; this.back = {}; this.things = null; }
-  async open(theme, view) { const I = await fetchPlace(theme); await prepare(theme, view.r); const b = this.back[theme] ||= new Backdrop(this.scene, theme, I); for (const k in this.back) this.back[k].o.visible = k === theme; this.now = b; this.theme = theme; }
-  start(r, F, view, fx) { this.end(); this.things = new Things(this.scene, this.theme); this.rope = new Rope(this.scene); this.scene.add(F.o, fx.o); F.o.visible = true; F.reset(); F.foe = null; F.clip = null; F.fig.dry = false; F.fig.ride = .72; F.fig.hung = 0; F.fig.m.u.paint.value = 1; this.F = F; this.run = new Runner(F); this.cx = r.p.x + 2.4; this.cy = 0; this.t = 0; this.cam(r, view, 0, true); }
+  async open(theme, view) { const I = await fetchPlace(theme); await prepare(theme, view.r); const b = this.back[theme] ||= pit(new Room(this.scene, theme, I), theme); for (const k in this.back) this.back[k].o.visible = k === theme; this.now = b; this.theme = theme; }
+  start(r, F, view, fx) { this.end(); this.things = new Things(this.scene, this.theme, this.now.I); this.chase = new Chase(this.scene, this.theme); this.cheer = 0; this.rope = new Rope(this.scene); this.scene.add(F.o, fx.o); F.o.visible = true; F.reset(); F.foe = null; F.clip = null; F.fig.dry = false; F.fig.ride = .72; F.fig.hung = 0; F.fig.m.u.paint.value = 1; this.F = F; this.run = new Runner(F); this.cx = r.p.x + 2.4; this.cy = clamp(r.p.y - .3, 0, 2.6); this.t = 0; this.cam(r, view, 0, true); }
   cam(r, view, dt, snap) {
     const p = r.p, asp = view.cam.aspect, h = clamp(12.6 / asp, 6.9, 8.6), dead = r.over && r.over !== 'gate', ahead = Math.min(3, h * asp * .2) + (p.act?.k === 'roll' ? 1.4 : 0); this.cx = lerp(this.cx, dead ? this.cx : p.x + ahead * (p.face > 0 ? 1 : .35), snap ? 1 : 1 - Math.exp(-dt * (p.face > 0 ? 4.5 : 1.6))); const g = p.on || p.y > this.cy + 2.4 || p.y < this.cy ? clamp(p.y - .3, 0, 2.6) : this.cy; if (!dead) this.cy = lerp(this.cy, g, snap ? 1 : 1 - Math.exp(-dt * 3));
     view.t += dt; view.h = h; view.x = this.cx; view.y = h * .5 - 1.75 + this.cy; view.shake *= Math.exp(-dt * 9); view.kick *= Math.exp(-dt * 8); view.roll = 0; view.place(); this.half = h * asp / 2 + 2.5;
   }
   draw(r, dt, al, view, fx, cheer) {
-    const F = this.F; this.t += dt; this.cam(r, view, dt); this.now.update(dt, this.cx, this.cy * .5, cheer); this.things.al = al; this.things.update(r, this.t, dt, fx, ring(r), this.cx, this.half); F.draw(al, dt); const h = r.p.hang, m = h && F.at('snout'); this.rope.set(h ? [m.x + r.p.face * .02, m.y - .08] : 0, h ? [h.x, h.y - .1] : 0, !!h);
+    const F = this.F; this.t += dt; this.cam(r, view, dt); { const b = this.now; b.cheer = Math.max(b.cheer, cheer || 0); b.update(dt, null); b.at(this.cx); b.o.position.set(this.cx, 0, 0); if (b.city) b.city.position.y = b.city.userData.y ??= b.city.position.y, b.city.position.y += this.cy * .8; } this.chase.update(r.chase, r.chaseY = lerp(r.chaseY ?? 0, floorAt(r, r.chase), .1), this.t); this.foe?.(dt, al); this.things.al = al; this.things.update(r, this.t, dt, fx, ring(r), this.cx, this.half); F.draw(al, dt); const h = r.p.hang, m = h && F.at('snout'); this.rope.set(h ? [m.x + r.p.face * .02, m.y - .08] : 0, h ? [h.x, h.y - .1] : 0, !!h);
   }
-  end() { if (this.F) { this.F.fig.ride = 0; this.F.fig.hung = 0; } this.F = null; this.things?.clear(); this.things = null; this.rope?.drop(); this.rope = null; }
+  end() { if (this.F) { this.F.fig.ride = 0; this.F.fig.hung = 0; } this.F = null; this.things?.clear(); this.things = null; this.chase?.drop(); this.chase = null; this.foe = null; this.rope?.drop(); this.rope = null; }
 }
 
 // ---- the display ----
 export class RunHud {
   constructor(root) { this.o = root; }
-  start(r, best, first, told) { const s = RUNNER[r.who].skill; this.o.hidden = false; this.was = { new: told }; this.left = 1e9; this.o.innerHTML = `<div class="rtop"><div class="far"><b class="co">0</b><small>m</small></div><div class="gold"><i></i><b class="co">0</b></div></div><div class="rbar"><i></i><span></span></div><div class="rbest ${told ? 'new' : ''}">${told ? 'New best!' : best ? `Best ${best} m` : ''}</div><div class="say"></div>${first ? `<div class="tip run">${frame(1000, 60, { w: 4, seed: 8, j: 5 })}<span>${key('A')}${key('D')}<em>run</em></span><span>${key('W')}<em>jump, hold = higher</em></span><span>${key('J')}<em>${s[0]}</em></span></div>` : ''}`; this.words = this.o.querySelector('.say'); this.best = best; }
-  set(k, v, f) { if (this.was[k] === v) return; this.was[k] = v; f(this.o); }
-  update(r) { const d = dist(r); this.set('d', d, (o) => { o.querySelector('.far b').textContent = d; }); this.set('c', r.coins, (o) => { const g = o.querySelector('.gold'); g.lastChild.textContent = r.coins; g.classList.remove('pop'); void g.offsetWidth; g.classList.add('pop'); }); const end = r.gate ? r.gate.x : r.len + 12, left = this.left = Math.min(this.left, Math.max(r.over === 'gate' ? 0 : 1, Math.ceil(end - r.top))), u = Math.round(clamp(1 - left / (r.len + 12)) * 200) / 200; this.set('b', left, (o) => { o.querySelector('.rbar i').style.setProperty('--p', u); o.querySelector('.rbar span').textContent = left ? `Boss in ${left} m` : 'Boss!'; }); if (this.best && d > this.best && !this.was.new) { this.was.new = 1; this.o.querySelector('.rbest').textContent = 'New best!'; this.o.querySelector('.rbest').classList.add('new'); return 'best'; } }
+  // R: the room, tip: show the keys
+  start(r, R, tip) {
+    const s = RUNNER[r.who].skill, n = ROOMS.indexOf(r.room); this.o.hidden = false; this.was = {}; this.o.innerHTML = `<div class="rmap" aria-label="Room ${n + 1} of ${ROOMS.length}">${ROOMS.map((k, i) => `<i class="${i < n ? 'done' : i === n ? 'now' : ''}"><b></b></i>`).join('')}</div><div class="rname">${R.name}</div><div class="gold"><i></i><b class="co">0</b></div><div class="say"></div><div class="talk" hidden></div>${tip ? `<div class="tip run">${frame(1000, 60, { w: 4, seed: 8, j: 5 })}<span>${key('A')}${key('D')}<em>run</em></span><span>${key('W')}<em>jump, hold = higher</em></span><span>${key('J')}<em>${s[0]}</em></span></div>` : ''}`; this.words = this.o.querySelector('.say'); this.bar = this.o.querySelector('.now b');
+  }
+  update(r) { const u = Math.round(part(r) * 200) / 200; if (this.was.u !== u) { this.was.u = u; this.bar?.style.setProperty('--p', u); } if (this.was.c !== r.coins) { const g = this.o.querySelector('.gold'); if (!g) return; g.lastChild.textContent = r.coins; if (this.was.c !== undefined) { g.classList.remove('pop'); void g.offsetWidth; g.classList.add('pop'); } this.was.c = r.coins; } }
+  // somebody says something. face: their picture
+  talk(name, face, color, text) { const t = this.o.querySelector('.talk'); if (!t) return; t.hidden = false; t.innerHTML = `${frame(620, 130, { w: 5, seed: 5 })}<img src="${face}" alt=""><p><b style="color:${color}">${name}</b>${text}</p>`; }
   tipOff() { this.o.querySelector('.tip')?.classList.add('off'); }
 }

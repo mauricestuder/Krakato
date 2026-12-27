@@ -1,4 +1,4 @@
-// The two arenas. All parts are 3D models that were drawn with the recipe of the fighters (build/ring.py, build/temple.py, build/crowd.py) and stand
+// The two arenas, and at the end the seven rooms of the story (build/tower.py). All parts are 3D models that were drawn with the recipe of the fighters (build/ring.py, build/temple.py, build/crowd.py) and stand
 // behind each other here, like the paper stage of a theatre. The crowd consists of single characters, each moves on its own. Same flat floor and same walls in both.
 import * as THREE from 'three';
 import { Pen, rnd } from './pen.js';
@@ -14,8 +14,10 @@ export const soft = (t) => { t.colorSpace = THREE.NoColorSpace; t.premultiplyAlp
 export const tex = (P) => soft(new THREE.CanvasTexture(P.c));
 // the pictures are loaded once
 const IMG = {}, NEED = { ring: ['hall', 'crowd', 'front', 'post-l', 'post-r', 'floor', 'lamps'], temple: ['sky', 'back', 'tree', 'crowd', 'front', 'lion', 'floor'] };
+for (const k of ['street', 'sewer', 'kitchen', 'casino', 'laser', 'vault', 'roof']) NEED[k] = ['wall', 'floor']; NEED.street.push('city'); NEED.roof.push('city'); NEED.casino.push('guests'); NEED.vault.push('bare');
+const ALSO = { city: 'city', guests: 'ring-crowd' };
 const pic = (n) => (IMG[n] ||= new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(() => ok(i)); i.onerror = () => { delete IMG[n]; no(new Error('Picture missing: ' + n)); }; i.src = new URL(`../img/${n}.webp`, import.meta.url); }));
-export const fetchPlace = async (place) => { const o = {}; await Promise.all(NEED[place].map(async (n) => { o[n] = await pic(`${place}-${n}`); })); return o; };
+export const fetchPlace = async (place) => { const o = {}; await Promise.all(NEED[place].map(async (n) => { o[n] = await pic(ALSO[n] || `${place}-${n}`); })); return o; };
 export class Stage {
   constructor(scene, name) { this.o = new THREE.Group(); scene.add(this.o); this.name = name; this.t = 0; this.move = []; this.cheer = 0; this.push = [0, 0]; }
   // a flat picture that stands in the world: w metres wide, its lower edge at y, centre at x
@@ -85,4 +87,22 @@ export async function temple(scene) {
   }
   return S;
 }
-export const PLACES = { ring: ['Boxing Ring', 'Everybody came. Everybody yells.', ring], temple: ['Temple at Dusk', 'The whole village is watching.', temple] };
+// ---- 3. the rooms of the tower. The wall is 20 m long and then begins again ----
+export const AIR = { street: '#35335a', sewer: '#1d2a30', kitchen: '#4f7a88', casino: '#3a1626', laser: '#16283a', vault: '#3a4656', roof: '#2b2c58' }, WALL = -4.4;
+const ROLL = 'varying vec2 v; uniform vec2 off, rep; void main(){ v = uv * rep + off; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', LONG = 64;
+const rolling = (S, img, w, y, z, order, o) => { const t = soft(new THREE.Texture(img)), h = w * img.height / img.width, m = new THREE.Mesh(new THREE.PlaneGeometry(LONG, h), mat(t, o)); t.wrapS = THREE.RepeatWrapping; Object.assign(m.material.uniforms, { off: { value: new THREE.Vector2() }, rep: { value: new THREE.Vector2(LONG / w, 1) } }); m.material.vertexShader = ROLL; m.position.set(0, y + h / 2, z); m.renderOrder = order; m.frustumCulled = false; S.o.add(m); return m; };
+// what stands behind the course and behind a fight. at(x): what is seen when the middle of the picture is x metres into the room
+export class Room extends Stage {
+  constructor(scene, name, I) {
+    super(scene, name); this.I = I; if (I.city) this.city = rolling(this, I.city, 44, -7, -34, -1200, { haze: AIR[name], hz: .12 }); this.wall = rolling(this, I.wall, 20, -2.2, WALL, -1040);
+    if (I.guests) { this.guests = this.crowd(I.guests, [{ z: WALL + .12, y: .46, x: 26, d: 1.45, hz: .10, s: .92 }], AIR[name], 21); this.guests.renderOrder = -1030; { const P = new Pen(512, 200, 5), X = P.x; X.save(); P.box(-20, 42, 552, 168, { c: '#8c2b44', s: '#5e1f36', sd: [-4, -26], w: 8 }); for (let i = 0; i < 4; i++) { P.box(16 + i * 128, 70, 96, 100, { c: '#b9405a', s: '#7a2743', sd: [-9, -8], w: 6 }); P.oval(64 + i * 128, 120, 15, 15, { c: '#efb63a', s: '#b9762a', sd: [-4, -4], w: 5 }); } P.box(-20, 14, 552, 32, { c: '#efb63a', s: '#b9762a', sd: [-3, -10], w: 8 }); P.line([[20, 23], [230, 22]], 5, '#ffe89a'); P.line([[290, 23], [480, 22]], 5, '#ffe89a'); X.restore(); this.rail = rolling(this, P.c, 2.4, -.02, WALL + .3, -1025); } this.guests.material.uniforms.wide.value = 26; }
+  }
+  // the belt is taken from its pillar, or lies there again
+  take(gone) { const a = this.I.wall, b = this.I.bare, t = this.wall.material.uniforms.map.value; if (!b || !!this.gone === !!gone) return; this.gone = gone; let i = a; if (gone) { i = document.createElement('canvas'); i.width = a.width; i.height = a.height; const X = i.getContext('2d'), p = a.width / 20; X.drawImage(a, 0, 0); X.drawImage(b, Math.round(11.25 * p), Math.round(a.height - 6.2 * p)); } t.image = i; t.needsUpdate = true; }
+  at(x) { this.wall.material.uniforms.off.value.x = ((x - LONG / 2) / 20) % 1; if (this.city) this.city.material.uniforms.off.value.x = (x * .1 / 44) % 1; if (this.guests) this.guests.material.uniforms.roll.value = x; if (this.rail) this.rail.material.uniforms.off.value.x = ((x - LONG / 2) / 2.4) % 1; if (this.ground) this.ground.material.uniforms.off.value.x = ((x - LONG / 2) / 10) % 1; }
+}
+const room = (name) => async (scene) => {
+  const I = await fetchPlace(name), S = new Room(scene, name, I), t = soft(new THREE.Texture(I.floor)); t.wrapS = THREE.RepeatWrapping; S.flat(AIR[name], { y: -.05, z0: 0, z1: 9, w: 60, order: -330 });
+  const m = S.ground = new THREE.Mesh(new THREE.PlaneGeometry(LONG, 8), mat(t)); Object.assign(m.material.uniforms, { off: { value: new THREE.Vector2() }, rep: { value: new THREE.Vector2(LONG / 10, 1) } }); m.material.vertexShader = ROLL; m.rotation.x = -Math.PI / 2; m.position.set(0, -.004, -.6); m.renderOrder = -300; m.frustumCulled = false; S.o.add(m); S.at(0); return S;
+};
+export const PLACES = { ring: ['Boxing Ring', 'Everybody came. Everybody yells.', ring], temple: ['Temple at Dusk', 'The whole village is watching.', temple], ...Object.fromEntries(Object.keys(AIR).map((k) => [k, [k, '', room(k)]])) };

@@ -46,6 +46,10 @@ const SONG = {
   ring: { bpm: 118, key: 49, bass: [0, 0, , 3, , 0, 5, , 0, 0, , 3, , 6, 5, 3], lead: [12, , , 15, , , 17, , 15, , 12, , , , 10, , 12, , , 15, , , 18, 17, 15, , 12, , 10, , 7, ], drum: 'k.hks.h.k.hks.hs', brass: 1, vol: 1 },
   // a bamboo flute scale over deep drums
   temple: { bpm: 100, key: 55, bass: [0, , , , 0, , , , -4, , , , -2, , , ], lead: [12, , , 13, 12, , 7, , , , 8, , 7, , 5, , 7, , , , 12, , 13, , 17, , , 15, 13, , 12, ], drum: 'k..k..t.k.t.k.tt', flute: 1, vol: 1 },
+  // the story: on tiptoe through the tower, a fight on the way, and the run over the roof
+  sneak: { bpm: 104, key: 49, bass: [0, , , 0, , , 3, , 0, , , 0, , 7, 6, 5], lead: [, , , , 12, , 15, , , 18, , 17, , , , , , , , , 12, , 15, , , 10, , 11, 12, , , ], drum: 'k..hh.h.s..hh.hh', pluck: 1, vol: 1 },
+  brawl: { bpm: 126, key: 49, bass: [0, 0, , 0, 3, , 0, , 5, 5, , 5, 6, , 5, 3], lead: [12, , 12, , 15, , , 12, , , 17, , 18, , 17, , 15, , 15, , 12, , , 10, , , 12, , , , , ], drum: 'k.hks.hhk.hks.hs', brass: 1, vol: 1 },
+  chase: { bpm: 148, key: 49, bass: [0, 0, 0, 0, 3, 3, 0, 0, 5, 5, 5, 5, 6, 6, 5, 3], lead: [12, , , , 15, , 14, , 12, , , , 18, , 17, , 12, , , , 15, , 17, , 19, , 18, , 17, , 15, ], drum: 'k.hhs.hhk.hks.hh', brass: 1, vol: 1 },
 };
 function play(s, i, at) {
   const o = { out: music, at }, d = s.drum[i % 16], n = (k) => s.key * 2 ** (k / 12), b = s.bass[i % 16], l = s.lead[i % 32], q = 60 / s.bpm / 4;
