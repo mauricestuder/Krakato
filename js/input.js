@@ -23,7 +23,7 @@ export function read() {
   while (queue.length && !seen.has(queue[0][0])) { const q = queue.shift(); seen.add(q[0]); turn(q); if (q[1] && KEY[q[0]]) press.push(KEY[q[0]]); }
   return { x: (is('KeyD', 'ArrowRight') ? 1 : 0) - (is('KeyA', 'ArrowLeft') ? 1 : 0), y: is('KeyS', 'ArrowDown') ? -1 : is('KeyW', 'ArrowUp') ? 1 : 0, press };
 }
-// the endless run has fewer keys: jump, and one skill
+// the story has fewer keys: jump, and one skill
 const JUMP = ['KeyW', 'ArrowUp', 'Space'], SKILL = ['KeyJ', 'KeyK', 'KeyL', 'KeyU', 'KeyI', 'KeyO', 'KeyE', 'KeyS', 'ArrowDown', 'ShiftLeft', 'ShiftRight'];
 export function readRun() {
   let pj = false, pa = false; const seen = new Set(); while (queue.length && !seen.has(queue[0][0])) { const q = queue.shift(); seen.add(q[0]); turn(q); if (q[1]) { if (JUMP.includes(q[0])) pj = true; if (SKILL.includes(q[0])) pa = true; } }
