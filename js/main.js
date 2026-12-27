@@ -14,13 +14,14 @@ import { Brain, Dummy } from './ai.js';
 import { Hud } from './hud.js';
 import { DUMMY, Menus } from './menus.js';
 import { COL, bands, drawLogo, key, paper, swash } from './art.js';
-import { initInput, letGo, read } from './input.js';
+import { initInput, keepHeld, letGo, read, readRun } from './input.js';
 import { audioSleep, cheer, clap, initAudio, ooh, side, song } from './audio.js'; import { sfx } from './sounds.js';
 import { S, foe, save } from './state.js';
 import { Learner, fresh } from './learn.js';
 import { Boxes, dev } from './boxes.js';
 import { Lesson } from './lesson.js';
 import { Finish } from './finish.js';
+import { dist, newRun, step as runStep } from './run.js'; import { RunHud, RunView } from './runview.js';
 const $ = (q) => document.querySelector(q), ui = $('#ui'), wipeEl = $('#wipe'), backEl = $('#back'), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), soft = matchMedia('(prefers-reduced-motion: reduce)');
 // a phone gets no fight of its own, only two bots to watch. Some phones say they have a fine pointer too, so small screens count as well
 const phone = matchMedia('(pointer: coarse)').matches && (!matchMedia('(any-pointer: fine)').matches || Math.min(screen.width, screen.height) < 600), root = document.documentElement; root.classList.toggle('phone', phone); root.classList.toggle('dev', dev);
@@ -33,7 +34,7 @@ ui.innerHTML = `<div class="load"><canvas></canvas><div class="bar">${swash('#e4
 { const c = ui.querySelector('canvas'); c.style.width = 'calc(var(--u) * 46)'; drawLogo(c, U() * 46, 'ink'); }
 const bar = (p) => ui.querySelector('.load')?.style.setProperty('--p', p);
 async function load(url) { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); const all = +r.headers.get('content-length') || 4.7e6, R = r.body.getReader(), a = []; let n = 0; for (;;) { const { done, value } = await R.read(); if (done) break; a.push(value); n += value.length; bar(clamp(n / all) * .9); } return URL.createObjectURL(new Blob(a)); }
-let view, F, fx, menu, fight; const stages = {}, hud = new Hud($('#hud')), boxes = new Boxes($('#game'));
+let view, F, fx, menu, fight, track, runs; const rhud = new RunHud($('#hud')); const stages = {}, hud = new Hud($('#hud')), boxes = new Boxes($('#game'));
 
 // the colour behind a fighter in the menus, and which two are on the first page. Every visit shows another pair
 const TINT = ['#efd3a2', '#d5dfb0', '#ecc3cf'], PAIRS = [[0, 2], [2, 1], [0, 1], [2, 0], [1, 2], [1, 0]]; let turn = Math.floor(Math.random() * 2);
@@ -59,21 +60,21 @@ const app = {
   lay() { if (G.state !== 'menu' || !G.m) return; if (G.page === 'phone' && tall()) { const h = view.vh / (V() * 100 / 4.7); view.still(h, h / 2 - .3); } else { const k = U() * G.m; view.still(view.vh / k, G.y / G.m); } for (const q of F) { q.x0 = q.x1 = q.mx; q.y0 = q.y1 = 0; q.fig.m.u.sweep.value.set(q.mx * .8 - .8, 2.7); } },
   pick(i) { if (G.page !== 'select') return; F.forEach((q, k) => { const on = k === i, was = q.want1; q.want1 = on ? 1 : 0; if (on && was !== 1) k === 2 ? q.play('win', 74) : q.play(k ? 'mp' : 'mk'); }); backEl.querySelectorAll('i').forEach((q, k) => q.classList.toggle('on', k === i)); },
   shown(w) { sfx.greet(FIGHTERS.indexOf(w), .05); },
-  play(o) { G.o = o; return app.wipe(() => begin()); },
-  again() { return app.wipe(() => begin()); },
-  resume() { G.paused = false; menus.clear(); letGo(); audioSleep(away); view.last = 0; },
+  play(o) { G.o = o; return app.wipe(() => (o.run ? beginRun() : begin())); },
+  again() { return app.wipe(() => (G.o.run || G.o.boss ? beginRun() : begin())); },
+  resume() { G.paused = false; menus.clear(); letGo(); keepHeld(); audioSleep(away); view.last = 0; },
   // the fight of the bots stands still or goes on
   halt() { if (G.state !== 'fight' || !G.o.watch) return false; G.paused = !G.paused; view.last = 0; return G.paused; },
   boxes() { S.boxes = !S.boxes; save(); menus.boxes(); },
-  leave() { G.fin?.end(); G.fin = null; $('#hud').classList.remove('film'); root.classList.remove('watching'); awake(false); if (G.f) { hud.end(); fx.clear(); G.f = null; G.lesson = null; for (const q of G.F) q.foe = null; } G.paused = false; view.side = 0; world.duo.value = 0; for (const k in stages) stages[k].o.visible = false; document.body.classList.remove('fighting'); },
+  leave() { if (G.run) { if (!G.run.over) record({ dist: dist(G.run), coins: G.run.coins, boss: G.run.boss }, G.run.who); runs.end(); G.run = null; rhud.o.innerHTML = ''; rhud.o.hidden = true; fight.add(fx.o); fx.clear(); } G.fin?.end(); G.fin = null; $('#hud').classList.remove('film'); root.classList.remove('watching'); awake(false); if (G.f) { hud.end(); fx.clear(); G.f = null; G.lesson = null; for (const q of G.F) q.foe = null; } G.paused = false; view.side = 0; world.duo.value = 0; for (const k in stages) stages[k].o.visible = false; document.body.classList.remove('fighting'); },
 };
 const menus = new Menus(ui, app);
 
 // ---- the fight ----
 async function begin() {
-  app.leave(); menus.clear(); if (G.state !== 'fight') G.state = 'wait'; root.classList.toggle('watching', !!G.o.watch); view.size(); const pl = S.place, st = stages[pl] || (stages[pl] = await PLACES[pl][2](fight)); for (const k in stages) stages[k].o.visible = k === pl; G.stage = st; world.tint.value.set(pl === 'temple' ? '#fff3ea' : '#ffffff');
-  const o = G.o; if (o.learn) o.train = true; const [me, you] = o.watch ? PAIRS[turn++ % PAIRS.length].map((i) => FIGHTERS[i]) : [S.who, o.learn ? { quibbo: 'glubbok', glubbok: 'quibbo', rukko: 'quibbo' }[S.who] : foe()]; G.f = newFight(me, you, { train: !!o.train }); G.F = [me, you].map((w) => F[FIGHTERS.indexOf(w)]); G.F.forEach((q, i) => { fight.add(q.o); q.o.visible = true; q.reset(); q.clip = null; q.fig.dry = false; q.fig.m.u.paint.value = 1; q.face = i ? -1 : 1; q.foe = G.F[1 - i]; });
-  backEl.innerHTML = ''; const lv = o.watch ? 1.9 : S.level; G.bot = o.watch ? new Brain(0, lv) : null; G.lesson = o.learn ? new Lesson(G.f, taught) : null; view.wide = o.learn ? 1.24 : 1; G.brain = G.lesson || (o.train ? new Dummy(1, DUMMY[o.how || 0]) : new Brain(1, lv, Math.random, { know: G.know = S.adapt && !o.watch ? new Learner(1, S.know[me] ||= fresh()) : null })); G.acc = G.hold = G.slow = 0; G.ended = false; G.wallT = [0, 0]; view.scene = fight; view.r.setClearColor('#6f6780', 1); view.side = 0; G.state = 'fight'; hud.start(G.f, { train: o.train, watch: o.watch }); hud.tip(!o.watch && !o.learn && (o.train || S.played < 3), o.train); if (o.watch) { menus.watch(); awake(true); } letGo(); song(pl); document.body.classList.add('fighting'); if (o.train) { G.f.pt = 168; G.f.phase = 'ready'; }
+  app.leave(); menus.clear(); $('#hud').classList.toggle('boss', !!G.o.boss); if (G.state !== 'fight') G.state = 'wait'; root.classList.toggle('watching', !!G.o.watch); view.size(); const pl = G.place = G.o.boss ? G.o.place : S.place, st = stages[pl] || (stages[pl] = await PLACES[pl][2](fight)); for (const k in stages) stages[k].o.visible = k === pl; G.stage = st; world.tint.value.set(pl === 'temple' ? '#fff3ea' : '#ffffff');
+  const o = G.o; if (o.learn) o.train = true; const [me, you] = o.watch ? PAIRS[turn++ % PAIRS.length].map((i) => FIGHTERS[i]) : [S.who, o.learn ? { quibbo: 'glubbok', glubbok: 'quibbo', rukko: 'quibbo' }[S.who] : o.foe || foe()]; G.f = newFight(me, you, { train: !!o.train }); G.F = [me, you].map((w) => F[FIGHTERS.indexOf(w)]); G.F.forEach((q, i) => { fight.add(q.o); q.o.visible = true; q.reset(); q.clip = null; q.fig.dry = false; q.fig.m.u.paint.value = 1; q.face = i ? -1 : 1; q.foe = G.F[1 - i]; });
+  backEl.innerHTML = ''; const lv = o.watch ? 1.9 : o.level ?? S.level; if (o.boss) for (const p of G.f.p) p.wins = RULE.wins - 1; G.bot = o.watch ? new Brain(0, lv) : null; G.lesson = o.learn ? new Lesson(G.f, taught) : null; view.wide = o.learn ? 1.24 : 1; G.brain = G.lesson || (o.train ? new Dummy(1, DUMMY[o.how || 0]) : new Brain(1, lv, Math.random, { know: G.know = S.adapt && !o.watch && !o.boss ? new Learner(1, S.know[me] ||= fresh()) : null })); G.acc = G.hold = G.slow = 0; G.ended = false; G.wallT = [0, 0]; view.scene = fight; view.r.setClearColor('#6f6780', 1); view.side = 0; G.state = 'fight'; hud.start(G.f, { train: o.train, watch: o.watch }); hud.tip(!o.watch && !o.learn && (o.train || S.played < 3), o.train); if (o.watch) { menus.watch(); awake(true); } letGo(); song(pl); document.body.classList.add('fighting'); if (o.train) { G.f.pt = 168; G.f.phase = 'ready'; }
   for (let i = 0; i < 2; i++) one(); for (const q of G.F) { q.x = q.x1; q.y = q.y1; } view.follow(1, G.f, G.F[0], G.F[1], true); draw(0); draw(0);
 }
 // what the tutorial tells: a point, a whole lesson, everything
@@ -83,12 +84,12 @@ function one() {
   const f = G.f, inp = read(), was = f.phase, left = G.auto || G.bot, ev = step(f, [was === 'fight' ? (left ? left.act(f) : inp) : NONE, G.brain.act(f)]).slice(); G.F.forEach((q, i) => q.update(f.p[i], f, f.p[1 - i], 1 / 60)); for (const e of ev) happen(e);
   if (!f.stop) f.p.forEach((p, i) => { side(p.x / RULE.wall); sounds(f, p, G.F[i]); }); side();
   // somebody is pushed against the wall
-  f.p.forEach((p, i) => { const s = p.x > 0 ? 1 : 0, near = Math.abs(p.x) - (RULE.wall - .35), hard = ['hit', 'fly', 'blocked'].includes(p.st); G.wallT[s] = Math.max(G.wallT[s] * .9, near > 0 ? near * (hard ? 1.3 : .35) : 0); if (near > .3 && hard && !G.rope) { G.rope = 30; side(p.x / RULE.wall); S.place === 'ring' ? sfx.rope() : sfx.wall(); side(); } }); if (G.rope > 0) G.rope--; G.stage.push[0] = G.wallT[0]; G.stage.push[1] = G.wallT[1];
+  f.p.forEach((p, i) => { const s = p.x > 0 ? 1 : 0, near = Math.abs(p.x) - (RULE.wall - .35), hard = ['hit', 'fly', 'blocked'].includes(p.st); G.wallT[s] = Math.max(G.wallT[s] * .9, near > 0 ? near * (hard ? 1.3 : .35) : 0); if (near > .3 && hard && !G.rope) { G.rope = 30; side(p.x / RULE.wall); G.place === 'ring' ? sfx.rope() : sfx.wall(); side(); } }); if (G.rope > 0) G.rope--; G.stage.push[0] = G.wallT[0]; G.stage.push[1] = G.wallT[1];
   const T = f.opt.train; if (!T && f.phase === 'fight' && f.time % 60 === 0 && f.time <= 600 && f.time > 0) sfx.tick(f.time <= 300); if (!T && f.phase === 'fight' && f.t % 54 === 0 && f.p.some((p) => p.hp < p.max * .2)) sfx.heart(); if (f.phase === 'over' && !G.ended) over(f);
 }
 // what is heard while they move: a swing when the arm flies (not when the button is pressed), feet, voices
 function sounds(f, p, q) {
-  const w = q.kind, stone = S.place === 'temple', b = blowOf(p), t = p.t, chance = (k) => Math.random() < k;
+  const w = q.kind, stone = G.place === 'temple', b = blowOf(p), t = p.t, chance = (k) => Math.random() < k;
   if (f.dark > 0 && f.by !== p.i) return;
   if (b && (p.st === 'attack' || p.st === 'airhit')) {
     if (t === Math.max(1, b.s - 3) && !b.none && p.mv.rank !== 4) { sfx.whoosh(b.w, w, p.mv.id.at(-1) === 'k' || (!w && b.act.startsWith('su') && b.act !== 'su4')); if (chance([0, .25, .5, 1][b.w])) sfx.effort(b.w, w); }
@@ -102,9 +103,9 @@ function sounds(f, p, q) {
 function happen(e) {
   G.log?.push({ ...e });        // for the test
   G.lesson?.see(e);
-  const f = G.f, q = G.F, sl = (i) => q[i].kind, pl = S.place, stone = pl === 'temple'; side((e.x ?? 0) / RULE.wall);
+  const f = G.f, q = G.F, sl = (i) => q[i].kind, pl = G.place, stone = pl === 'temple'; side((e.x ?? 0) / RULE.wall);
   switch (e.k) {
-    case 'round': if (!f.opt.train) { const last = f.p[0].wins && f.p[1].wins; setTimeout(() => { if (G.f !== f || G.paused) return; hud.shout(last ? 'Last round' : 'Round ' + e.n, { ms: 850, two: last }); sfx.round(last); const t = e.n > 1 && noticed(f); if (t) hud.note(t); }, e.n === 1 ? 1250 : 350); } break;
+    case 'round': if (!f.opt.train) { const last = f.p[0].wins && f.p[1].wins; setTimeout(() => { if (G.f !== f || G.paused) return; hud.shout(G.o.boss ? 'Boss fight' : last ? 'Last round' : 'Round ' + e.n, { ms: 850, two: last }); sfx.round(last); const t = e.n > 1 && noticed(f); if (t) hud.note(t); }, e.n === 1 ? 1250 : 350); } break;
     case 'go': if (!f.opt.train) { hud.shout('Fight!', { ms: 520, ink: COL.yellow }); sfx.fight(); pl === 'ring' ? sfx.bell(1) : sfx.gong(); cheer(.6); if (G.stage) G.stage.cheer = .6; } setTimeout(() => !f.opt.train && hud.tipOff(), 9000); break;
     case 'move': if (e.rank === 4) { side(f.p[e.i].x / RULE.wall); const k = sl(e.i); if (e.id === 'sp') { [() => sfx.effort(2, 0), sfx.arm, () => { sfx.tear(stone); fx.tear(e.x ?? f.p[e.i].x, f.p[e.i].face); }][k](); } else [sfx.hop, sfx.puddle, sfx.curl][k](); } break;
     case 'full': sfx.full(); hud.full(e.i); break;
@@ -127,7 +128,7 @@ const noticed = (f) => { const t = G.know?.tell(f.p[0].who); return t ? `${WHO[f
 // the big finish: a film after the match, always. Enter, the button or a tap skips it
 function film(f) {
   const w = winner(f), [W, L] = [G.F[w], G.F[1 - w]], h = $('#hud'), say = hud.words; G.hold = G.slow = G.acc = 0; world.duo.value = 0; say.innerHTML = ''; h.classList.add('film'); h.insertAdjacentHTML('beforeend', `<button class="skip" data-skip tabindex="-1">${phone ? '<b>Skip</b>' : key('Enter', 1) + ' Skip'}</button>`); letGo();
-  W.foe = L.foe = null; G.fin = new Finish(W, L, { fx, view, stage: G.stage, place: S.place, words: () => { if (f.perfect) sfx.perfect(); hud.shout(f.perfect ? 'Perfect!' : WHO[W.who].name + ' wins', { two: 1, ms: 1500, ink: COL[W.who], w: 80, low: 1 }); } });
+  W.foe = L.foe = null; G.fin = new Finish(W, L, { fx, view, stage: G.stage, place: G.place, words: () => { if (f.perfect) sfx.perfect(); hud.shout(f.perfect ? 'Perfect!' : WHO[W.who].name + ' wins', { two: 1, ms: 1500, ink: COL[W.who], w: 80, low: 1 }); } });
 }
 function filmFrame(dt) {
   const f = G.f, n = G.fin; if (G.paused) { view.draw(); return; } if (n.update(dt)) return filmed(); G.stage.update(dt * (n.stop > 0 ? 0 : 1), f); view.draw();
@@ -140,6 +141,7 @@ function over(f) {
   if (f.pt === 82) { if (f.perfect) sfx.perfect(); hud.shout(f.win < 0 ? 'Draw' : f.perfect ? 'Perfect!' : WHO[f.p[f.win].who].name + ' wins', { two: 1, ms: 1500, ink: f.win < 0 ? COL.cream : COL[f.p[f.win].who], w: 80 }); if (f.win >= 0) { sfx.greet(FIGHTERS.indexOf(f.p[f.win].who), .4); } hud.wins.length && f.win >= 0 && hud.round2?.(); }
   if (f.pt < 205) return; const w = winner(f); G.ended = true;
   if (w < 0) { app.wipe(() => { if (G.f !== f) return; newRound(f); G.F.forEach((q, i) => { q.reset(); q.face = i ? -1 : 1; }); fx.clear(); hud.round(); hud.tipOff(); G.ended = false; G.slow = 0; one(); view.follow(1, f, G.F[0], G.F[1], true); }); return; }
+  if (G.o.boss) { $('#hud').hidden = true; const from = { ...G.o.from }; if (w) return ran({ ...from, how: 'boss' }); from.boss++; app.wipe(() => { if (G.f === f) return beginRun(from); }); return; }
   const p = f.p[0], say = WHO[f.p[w].who].say; $('#hud').hidden = true;
   if (G.o.watch) { view.side = tall() ? 0 : .17; sfx.win(); clap(1); G.state = 'result'; menus.watched({ who: f.p[w].who, say: say[Math.floor(Math.random() * say.length)] }); return; }
   S.played++; if (w === 0) S.wins++; save(); view.side = .17; w === 0 ? (sfx.win(), clap(1)) : sfx.lose(); G.state = 'result'; menus.result({ won: w === 0, say: say[Math.floor(Math.random() * say.length)], best: p.stats.best, hits: p.stats.hits, blocks: p.stats.blocks, level: S.level, learned: noticed(f), score: `${f.p[0].wins} : ${f.p[1].wins}` });
@@ -149,6 +151,42 @@ function fightFrame(dt) {
   const f = G.f; if (G.fin && !G.fin.over) return filmFrame(dt); if (G.paused) { view.draw(); return; } let r = 1; if (G.hold > 0) { G.hold -= dt; r = 0; if (G.hold <= 0) world.duo.value = 0; } else if (G.slow > 0) { G.slow -= dt; r = .32; } else if (G.lesson) r = G.lesson.rate;
   G.acc += dt * 60 * r; let n = 0; while (G.acc >= 1 && n++ < 4) { G.acc--; one(); if (G.hold > 0 || G.f !== f || (G.fin && !G.fin.over)) break; } if (G.acc >= 1) G.acc = 0; if (G.f !== f || (G.fin && !G.fin.over)) return; const d = dt * r; fx.update(d); G.stage.update(d, f); view.follow(dt * (r ? 1 : .15), f, G.F[0], G.F[1]); if (G.state === 'fight') hud.update(dt); if (G.lesson && !G.lesson.end) hud.lesson(G.lesson); draw(d);
 }
+
+// ---- the endless run ----
+// from: what the stretches before have brought
+async function beginRun(from) {
+  const first = !from; from ||= { dist: 0, coins: 0, boss: 0 }; app.leave(); menus.clear(); G.o = { run: true }; G.state = 'wait'; backEl.innerHTML = ''; document.body.classList.add('fighting'); const pl = G.place = from.boss % 2 ? 'temple' : 'ring', q = F[FIGHTERS.indexOf(S.who)]; await runs.open(pl, view); world.tint.value.set(pl === 'temple' ? '#fff3ea' : '#ffffff'); view.size(); view.side = 0; view.wide = 1; view.scene = track; view.r.setClearColor(pl === 'temple' ? '#5d4468' : '#2a3547', 1);
+  const r = G.run = newRun(S.who, G.seed ?? undefined, from), m = S.run[S.who] ||= { best: 0, tries: 0 }; G.from = from; G.acc = G.hold = G.slow = 0; G.dead = 0; G.streak = 0; G.cheer = 0; if (first) { from.best = m.best; G.isNew = false; m.tries++; save(); } track.add(q.o); runs.start(r, q, view, fx); rhud.start(r, from.best, m.tries <= 3, from.told); hud.o = $('#hud'); hud.words = rhud.words; letGo(); keepHeld(); song(pl); G.state = 'run'; for (let i = 0; i < 2; i++) runs.run.update(r); rhud.update(r); runs.draw(r, 0, 1, view, fx); view.draw(); hud.shout(from.boss ? 'Go on!' : 'Run!', { ms: 800, ink: COL.yellow }); if (first) sfx.fight(); setTimeout(() => G.run === r && rhud.tipOff(), 11000);
+}
+const KIND = () => FIGHTERS.indexOf(S.who);
+function runOne() {
+  const r = G.run, k = KIND(), stone = G.place === 'temple', p = r.p, foot = Math.floor(runs.run.ph * 2); for (const e of runStep(r, G.pilot ? G.pilot(r) : readRun())) runHappen(e, r, k, stone);
+  runs.run.update(r); if (p.on && Math.floor(runs.run.ph * 2) !== foot && !p.low && !p.act) sfx.step(k, stone); if (p.act?.k === 'roll') { if (r.t % 7 === 0) sfx.rolling(stone); if (r.t % 5 === 0 && p.on) dustAt(p.x - p.face * .4, p.y, .7, -p.face); }
+}
+const dustAt = (x, y, k, dir) => { const n = fx.n; fx.dust(x, k, dir); for (let i = 1; i <= (dir ? 1 : 2); i++) fx.pool[(n + i) % fx.pool.length].y += y; };
+function runHappen(e, r, k, stone) {
+  G.log?.push({ ...e, o: undefined }); side(0); switch (e.k) {
+    case 'jump': sfx.jump(k); dustAt(e.x, e.y, .6); break; case 'land': if (e.v > .06) { sfx.land(k, stone); dustAt(e.x, e.y, .7); } break;
+    case 'coin': G.streak = r.t - (G.ct || -99) < 40 ? G.streak + 1 : 0; G.ct = r.t; sfx.coin(G.streak); fx.add(fx.one(fx.T.small), e.x, e.y, { size: .7, life: .2, grow: .5 }); break;
+    case 'kill': e.how === 'snap' ? (sfx.snap(), sfx.slurp()) : sfx.stomp(e.who); if (e.how !== 'snap') { fx.add(fx.one([fx.T.hitQ, fx.T.hitG, fx.T.hitR][k]), e.x, e.y, { size: .9, life: .2, grow: .35 }); fx.add(fx.one(fx.T.rays), e.x, e.y, { size: 1.3, life: .24, grow: .5, wait: .04 }); view.hit(.45); } G.cheer = .5; cheer(.25); break;
+    case 'smash': sfx.smash(); view.hit(1.1, r.p.face); fx.add(fx.T.dust, e.x, e.y, { size: 1.8, life: .4, grow: .6, turn: 0, anim: 1 }); fx.chips(e.x, e.y + .5, 10, r.p.face, 1.3); fx.chips(e.x, e.y - .5, 8, r.p.face, 1.2); G.cheer = .8; cheer(.4); break;
+    case 'crack': sfx.crumble(); fx.chips(e.x, e.y - .2, 3, 0, .5); break; case 'bump': sfx.bump(stone); view.hit(.4); break; case 'snap': sfx.tongue(); break; case 'swing': sfx.tongue(); sfx.snap(); break; case 'letgo': sfx.flip(); break;
+    case 'puddle': sfx.puddle(); break; case 'rise': sfx.rise(1); break; case 'roll': sfx.curl(); break;
+    case 'gate': { sfx.gate(); cheer(1); G.cheer = 1; const n = r.boss, foes = FIGHTERS.filter((w) => w !== S.who), from = { dist: dist(r), coins: r.coins, boss: n, best: G.from.best, told: !!rhud.was.new }; G.o = { boss: true, from, place: G.place, foe: foes[n % 2], level: Math.min(2, n * .5) }; record(from); hud.shout('Boss!', { ms: 900, ink: COL.orange }); setTimeout(() => { if (G.run === r) app.wipe(() => { if (G.run === r) return begin(); }); }, 500); break; }
+    case 'die': G.dead = .001; letGo(); view.hit(1.6); ooh(1); if (e.how === 'pit') sfx.whistle(.5); else { sfx.hit(3, k); fx.hit({ x: e.x, y: e.y + .9, w: 3 }, 1, k); r.p.vy = .17; r.p.vx = -.05; } sfx.hurt(3, k); break;
+  }
+}
+// the best distance is remembered for each fighter
+const record = (o, who = S.who) => { const m = S.run[who], n = o.dist > m.best; if (n) m.best = o.dist; m.coins = Math.max(m.coins || 0, o.coins); m.boss = Math.max(m.boss || 0, o.boss); G.isNew ||= n; save(); };
+function ran(o) { record(o); sfx.lose(); G.state = 'result'; G.o = { run: true }; menus.ran({ ...o, best: S.run[S.who].best, isNew: G.isNew }); G.isNew = false; if (G.f) view.side = .17; }
+function runFrame(dt) {
+  const r = G.run; if (G.paused) { view.draw(); return; } let n = 0; if (G.state === 'run') { G.acc += dt * 60; while (G.acc >= 1 && n++ < 4) { G.acc--; if (G.dead) fallen(r); else if (r.over !== 'gate') runOne(); else { const p = r.p; r.t++; p.hang = p.act = null; p.low = false; p.x += p.vx = Math.min(.09, p.vx + .005); p.vy -= .011; p.y += p.vy; if (p.y <= r.gate.y) { p.y = r.gate.y; p.vy = 0; p.on ||= r.gate; } runs.run.update(r); } } if (G.acc >= 1) G.acc = 0; }
+  G.cheer *= Math.exp(-dt * 1.5); fx.update(dt); runs.draw(r, dt, clamp(G.acc), view, fx, G.cheer); view.draw(); if (G.state === 'run' && !G.dead && rhud.update(r) === 'best') { sfx.star(1); cheer(.5); }
+  if (G.dead) { G.dead += dt; if (G.dead > 1.35 && G.state === 'run' && !app.wiping) { rhud.o.hidden = true; ran({ dist: dist(r), coins: r.coins, boss: r.boss, how: r.over }); } }
+}
+// after a hit: flies back in an arc and falls out of the picture
+function fallen(r) { const p = r.p; p.on = null; p.hang = p.act = null; p.vy -= .011; p.y += p.vy; if (r.over !== 'pit') p.x += p.vx; r.t++; runs.run.update(r); }
+
 let act = 3;
 function menuFrame(dt) {
   if (G.page === 'place') { if (!G.blank) { G.blank = true; view.draw(); } return; } G.blank = false; act -= dt; if (act < 0) { act = 3.5 + Math.random() * 3; const on = G.page === 'select' ? F.findIndex((q) => q.want1) : G.on[Math.random() < .5 ? 0 : 1]; if (on >= 0 && !F[on].clip) { const c = [['mk', 'lp', 'hk', 'sp'], ['mp', 'lp', 'mk', 'chp'], ['mp', 'lp', 'hp', 'win']][on][Math.floor(Math.random() * (tall() ? 3 : 4))]; F[on].play(c, 74); } }
@@ -157,8 +195,8 @@ function menuFrame(dt) {
 let last = 0;
 // somebody has gone to another window or tab: no sound at all, and nothing moves. A fight goes into the pause, the finisher and the bots of the phone wait where they are
 let away = false; const leave = (z) => { if (z === away) return; away = z; audioSleep(z); if (z) pause(); else { last = performance.now(); if (view) view.last = 0; if (G.f && G.o.watch) awake(true); pause(); } }, look = () => leave(document.hidden || !document.hasFocus());
-function frame(now) { requestAnimationFrame(frame); const dt = G.fix || Math.min(.05, (now - last) / 1000 || 0); last = now; if (document.hidden || away) return; world.time.value += dt; if (G.state === 'menu') menuFrame(dt); else if (G.f && (G.state === 'fight' || G.state === 'result')) { fightFrame(dt); if (!G.paused && !app.wiping) view.watch(dt); } boxes.draw(G, view); }
-const pause = () => { if (G.state !== 'fight' || G.paused || G.o.watch || app.wiping || G.f?.phase === 'over') return; G.paused = true; letGo(); if (!away) sfx.back(); menus.pause(S.who, !!G.o.train); };
+function frame(now) { requestAnimationFrame(frame); const dt = G.fix || Math.min(.05, (now - last) / 1000 || 0); last = now; if (document.hidden || away) return; world.time.value += dt; if (G.state === 'menu') menuFrame(dt); else if (G.run && (G.state === 'run' || G.state === 'result')) { runFrame(dt); if (!G.paused && !app.wiping) view.watch(dt); } else if (G.f && (G.state === 'fight' || G.state === 'result')) { fightFrame(dt); if (!G.paused && !app.wiping) view.watch(dt); } boxes.draw(G, view); }
+const pause = () => { if (G.state === 'run' && !G.paused && !app.wiping && !G.dead && G.run.over !== 'gate') { G.paused = true; letGo(); if (!away) sfx.back(); menus.pause(S.who, false, true); return; } if (G.state !== 'fight' || G.paused || G.o.watch || app.wiping || G.f?.phase === 'over') return; G.paused = true; letGo(); if (!away) sfx.back(); menus.pause(S.who, !!G.o.train); };
 
 const skip = () => { if (G.fin && !G.fin.over && !G.paused && !app.wiping) { sfx.move(); G.fin.skip(); return; } if (G.paused || app.wiping || G.f?.phase !== 'fight') return; sfx.move(); G.lesson?.skip(); };
 $('#hud').addEventListener('click', (e) => { if (e.target.closest('[data-skip]')) skip(); });
@@ -166,7 +204,7 @@ $('#hud').addEventListener('click', (e) => { if (e.target.closest('[data-skip]')
 addEventListener('click', (e) => { if (phone && G.fin && !G.fin.over && !e.target.closest('button')) skip(); });
 
 // ---- keys ----
-initInput((code, e) => { initAudio(); if (app.wiping || G.state === 'load') return; if (G.fin && !G.fin.over && (code === 'Enter' || code === 'NumpadEnter' || code === 'Escape')) { e.preventDefault(); return skip(); } if (code === 'KeyH' && (dev || G.f?.opt.train || (menus.name === 'place' && menus.train))) return app.boxes(); if (G.state === 'fight' && !G.paused && !G.o.watch) { if (G.lesson && (code === 'Enter' || code === 'NumpadEnter')) { e.preventDefault(); return skip(); } if (code === 'Escape' || code === 'KeyP') { e.preventDefault(); pause(); } return; } menus.key(code, e); }, () => G.state === 'fight' && !G.paused && !G.o.watch);
+initInput((code, e) => { initAudio(); if (app.wiping || G.state === 'load') return; if (G.fin && !G.fin.over && (code === 'Enter' || code === 'NumpadEnter' || code === 'Escape')) { e.preventDefault(); return skip(); } if (code === 'KeyH' && (dev || G.f?.opt.train || (menus.name === 'place' && menus.train))) return app.boxes(); if (G.state === 'run' && !G.paused) { if (code === 'Escape' || code === 'KeyP') { e.preventDefault(); pause(); } return; } if (G.state === 'fight' && !G.paused && !G.o.watch) { if (G.lesson && (code === 'Enter' || code === 'NumpadEnter')) { e.preventDefault(); return skip(); } if (code === 'Escape' || code === 'KeyP') { e.preventDefault(); pause(); } return; } menus.key(code, e); }, () => (G.state === 'fight' || G.state === 'run') && !G.paused && !G.o.watch);
 // phones allow sound only after a whole tap, not at its beginning
 for (const k of ['pointerdown', 'click']) addEventListener(k, initAudio); document.addEventListener('visibilitychange', look); addEventListener('blur', () => leave(true)); addEventListener('focus', look); for (const k of ['pointerdown', 'keydown']) addEventListener(k, () => leave(false), true); addEventListener('resize', () => { if (G.state === 'menu' && G.page === 'phone') app.scene('phone', true); else app.lay(); if (G.state === 'result' && G.o.watch) view.side = tall() ? 0 : .17; if (G.paused) view.draw(); }); addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -174,8 +212,8 @@ for (const k of ['pointerdown', 'click']) addEventListener(k, initAudio); docume
 (async () => {
   try {
     wipeEl.innerHTML = bands() + '<p>Drawing the arena</p>'; const [url] = await Promise.all([load('models/quibbo.bin'), ...['Krakato', 'Mansalva'].map((n) => document.fonts.load(`20px ${n}`)), ...FIGHTERS.flatMap((w) => ['ok', 'hurt', 'tired', 'win'].map((s) => `${w}-${s}`)).concat('ring', 'ring-ink', 'temple', 'temple-ink').map((n) => { const i = new Image(); i.src = `img/${n}.webp`; return i.decode().catch(() => {}); })]);
-    view = new View($('#game')); fight = view.scene; menu = new THREE.Scene(); F = [new Fighter('quibbo', new Quibbo(await readFigure(url)), menu), new Fighter('glubbok', new Glubbok(), menu), new Fighter('rukko', new Golem(), menu)]; fx = new FX(fight); URL.revokeObjectURL(url); bar(1); for (const q of F) q.want1 = 1; await sleep(200);
+    view = new View($('#game')); fight = view.scene; menu = new THREE.Scene(); track = new THREE.Scene(); runs = new RunView(track); F = [new Fighter('quibbo', new Quibbo(await readFigure(url)), menu), new Fighter('glubbok', new Glubbok(), menu), new Fighter('rukko', new Golem(), menu)]; fx = new FX(fight); URL.revokeObjectURL(url); bar(1); for (const q of F) q.want1 = 1; await sleep(200);
     G.F = F; requestAnimationFrame(frame); app.wipe(() => { menus.title(); });
   } catch (e) { console.error(e); ui.innerHTML = `<div class="load"><h2 class="big">Krakato could not start</h2><p>Your browser needs WebGL 2. Try a new version of Chrome, Edge or Firefox.</p></div>`; }
 })();
-window.krakato = { G, S, app, menus, hud, get view() { return view; }, get F() { return F; }, get fx() { return fx; } };
+window.krakato = { G, S, app, menus, hud, get view() { return view; }, get F() { return F; }, get fx() { return fx; }, get runs() { return runs; }, runOne, runFrame };

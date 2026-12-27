@@ -9,14 +9,14 @@ import { RULE as R } from './data.js';
 // shared by all layers. duo: the two-coloured picture at a knockout
 export const DUO = { duo: world.duo, duoC: { value: new THREE.Color('#d9602f') } };
 const FLAT = 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
-const mat = (map, o = {}) => new THREE.ShaderMaterial({ uniforms: { map: { value: map }, haze: { value: new THREE.Color(o.haze || '#000000') }, hz: { value: o.hz || 0 }, ...DUO }, transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: FLAT, fragmentShader: 'uniform sampler2D map; uniform vec3 haze, duoC; uniform float duo, hz; varying vec2 v; void main(){ vec4 c = texture2D(map, v); if (c.a < .004) discard; gl_FragColor = vec4(mix(mix(c.rgb, haze * c.a, hz), duoC * c.a, duo), c.a); }' });
-const soft = (t) => { t.colorSpace = THREE.NoColorSpace; t.premultiplyAlpha = true; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t; };
+export const mat = (map, o = {}) => new THREE.ShaderMaterial({ uniforms: { map: { value: map }, haze: { value: new THREE.Color(o.haze || '#000000') }, hz: { value: o.hz || 0 }, ...DUO }, transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: FLAT, fragmentShader: 'uniform sampler2D map; uniform vec3 haze, duoC; uniform float duo, hz; varying vec2 v; void main(){ vec4 c = texture2D(map, v); if (c.a < .004) discard; gl_FragColor = vec4(mix(mix(c.rgb, haze * c.a, hz), duoC * c.a, duo), c.a); }' });
+export const soft = (t) => { t.colorSpace = THREE.NoColorSpace; t.premultiplyAlpha = true; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t; };
 export const tex = (P) => soft(new THREE.CanvasTexture(P.c));
 // the pictures are loaded once
 const IMG = {}, NEED = { ring: ['hall', 'crowd', 'front', 'post-l', 'post-r', 'floor', 'lamps'], temple: ['sky', 'back', 'tree', 'crowd', 'front', 'lion', 'floor'] };
 const pic = (n) => (IMG[n] ||= new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(() => ok(i)); i.onerror = () => { delete IMG[n]; no(new Error('Picture missing: ' + n)); }; i.src = new URL(`../img/${n}.webp`, import.meta.url); }));
 export const fetchPlace = async (place) => { const o = {}; await Promise.all(NEED[place].map(async (n) => { o[n] = await pic(`${place}-${n}`); })); return o; };
-class Stage {
+export class Stage {
   constructor(scene, name) { this.o = new THREE.Group(); scene.add(this.o); this.name = name; this.t = 0; this.move = []; this.cheer = 0; this.push = [0, 0]; }
   // a flat picture that stands in the world: w metres wide, its lower edge at y, centre at x
   layer(i, { x = 0, y = 0, z, w, order, flip, haze, hz }) { const t = i.isTexture ? i : soft(new THREE.Texture(i)), h = w * (t.image.height / t.image.width), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat(t, { haze, hz })); m.position.set(x, y + h / 2, z); if (flip) m.scale.x = -1; m.renderOrder = order ?? z * 10 - 1000; this.o.add(m); return m; }
@@ -27,14 +27,14 @@ class Stage {
     const name = this.name;     const T = soft(new THREE.Texture(img)), r = rnd(seed), at = [], how = []; let bag = [];
     for (const q of rows) { const n = Math.round(q.x * 2 / q.d); for (let i = 0; i <= n; i++) { const x = -q.x + i * q.d + (r() - .5) * q.d * .34; if (Math.abs(x) < (q.gap || 0) || q.not?.some((a) => Math.abs(x - a) < .62)) continue; if (!bag.length) bag = [...Array(20).keys()].filter((i) => ![14, 16, 18].includes(i) || name !== 'ring' || r() < .55).sort(() => r() - .5); at.push(x, q.y + (r() - .5) * .13, q.z + r() * .05, (q.s || 1) * (.95 + r() * .12)); how.push(bag.pop(), r() < .5 ? -1 : 1, r(), q.hz); } }
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.72, -.08, 0, .72, -.08, 0, .72, 1.72, 0, -.72, 1.72, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('at', new THREE.InstancedBufferAttribute(new Float32Array(at), 4)); g.setAttribute('how', new THREE.InstancedBufferAttribute(new Float32Array(how), 4));
-    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { map: { value: T }, t: { value: 0 }, cheer: { value: 0 }, haze: { value: new THREE.Color(haze) }, ...DUO }, transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide,
-      vertexShader: `attribute vec4 at, how; uniform float t, cheer; varying vec2 v; varying float hz;
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { map: { value: T }, t: { value: 0 }, cheer: { value: 0 }, roll: { value: 0 }, wide: { value: 1e4 }, haze: { value: new THREE.Color(haze) }, ...DUO }, transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: `attribute vec4 at, how; uniform float t, cheer, roll, wide; varying vec2 v; varying float hz;
         float h(float n){ return fract(sin(n * 78.233) * 43758.5453); }
         void main(){
           float id = at.x * 3.7 + at.y * 11.3 + how.z * 5., s = t * (.42 + how.z * .22) + how.z * 9., n = floor(s), up = step(h(n + id), .20 + cheer * 1.1), f = fract(s);          // now and then everybody throws up the arms, all of them when something happens
           vec2 p = position.xy * at.w; float j = up * (.05 + cheer * .16) * abs(sin(t * (5.4 + how.z * 1.6) + how.z * 20.)) + .012 * sin(t * (1.7 + how.z) + how.z * 30.); if (f < .10 || f > .92) p.y *= 1. - .05 * sin(clamp(f < .10 ? f / .10 : (1. - f) / .08, 0., 1.) * 3.1416);
           float a = (.012 + up * .035) * sin(t * (2.1 + how.z * 1.4) + how.z * 40.); p = mat2(cos(a), sin(a), -sin(a), cos(a)) * p; float c = how.x * 2. + up; vec2 q = uv; if (how.y < 0. && how.x != 14. && how.x != 16. && how.x != 18.) q.x = 1. - q.x; q = q * vec2(.998, .996) + vec2(.001, .002);
-          v = vec2((mod(c, 10.) + q.x) / 10., 1. - (floor(c / 10.) + 1. - q.y) / 4.); hz = how.w; gl_Position = projectionMatrix * modelViewMatrix * vec4(at.x + p.x, at.y + p.y + j, at.z, 1.); }`,
+          v = vec2((mod(c, 10.) + q.x) / 10., 1. - (floor(c / 10.) + 1. - q.y) / 4.); hz = how.w; gl_Position = projectionMatrix * modelViewMatrix * vec4(mod(at.x - roll + wide, wide * 2.) - wide + p.x, at.y + p.y + j, at.z, 1.); }`,
       fragmentShader: 'uniform sampler2D map; uniform vec3 haze, duoC; uniform float duo; varying vec2 v; varying float hz; void main(){ vec4 c = texture2D(map, v); if (c.a < .004) discard; gl_FragColor = vec4(mix(mix(c.rgb, haze * c.a, hz), duoC * c.a, duo), c.a); }' }));
     m.frustumCulled = false; this.o.add(m); this.people = at.length / 4; this.move.push((t) => { m.material.uniforms.t.value = t; m.material.uniforms.cheer.value = this.cheer; }); return m;
   }

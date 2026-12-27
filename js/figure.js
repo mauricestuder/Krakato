@@ -71,6 +71,8 @@ export class Quibbo {
   tails(dt) {
     const r = this.rig; this.o.updateMatrixWorld(); const M = this.o.matrixWorld, I = inv.copy(M).invert(), first = !this.hung, steps = first ? 90 : Math.min(4, Math.max(1, Math.round(dt * 120))), h = first ? 1 / 60 : dt / steps, low = .045 + Math.min(0, this.o.position.y); this.time = (this.time || 0) + dt; this.hung = true;
     const size = M.getMaxScaleOnAxis(), leg = [r.p.legL, r.p.shinL, r.p.legR, r.p.shinR].map((v) => v.clone().applyMatrix4(M));
+    // in a long run the ends are carried along most of the way, so they stay behind and do not fly about
+    const mx = M.elements[12], my = M.elements[13]; if (this.ride && !first) { const sx = (mx - this.mx) * (Math.abs(mx - this.mx) > .5 ? 1 : this.ride), sy = (my - this.my) * (Math.abs(my - this.my) > .5 ? 1 : this.ride); for (const t of this.belt) for (const j of t) { j.p.x += sx; j.o.x += sx; j.p.y += sy; j.o.y += sy; } } this.mx = mx; this.my = my;
     for (const t of this.belt) {
       const top = r.place(v1, 'hips', r.at[t[0].n]).applyMatrix4(M); out.set(0, 0, 1).applyQuaternion(r.w.hips).transformDirection(M);
       if (first) t.forEach((j, i) => { j.p.copy(top); j.p.y -= i * j.l * size; j.p.addScaledVector(out, .02 + i * .02); j.o.copy(j.p); });
