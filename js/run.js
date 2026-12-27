@@ -68,8 +68,8 @@ export const PIECES = {
 
 // ---- the run ----
 // at: the flag where they begin, coins: what they have already. only and d: other pieces, for the test
-export function newRun(who, room = 'street', { at = 0, coins = 0, only, d } = {}) {
-  const W = RUNNER[who], C = COURSE[room], n = ROOMS.indexOf(room), r = { who, room, seed: 1234567 * (n + 3) | 0, t: 0, coins, d: 0, e: 0, o: [], gx: -8, gy: 0, lastG: null, gate: null, foe: null, flags: [], flag: at, top: 0, x0: 0, over: null, ev: [], chase: null,
+export function newRun(who, room = 'street', { at = 0, coins = 0, only, d, lives = 1 } = {}) {
+  const W = RUNNER[who], C = COURSE[room], n = ROOMS.indexOf(room), r = { who, room, seed: 1234567 * (n + 3) | 0, t: 0, coins, d: 0, e: 0, o: [], gx: -8, gy: 0, lastG: null, gate: null, foe: null, flags: [], flag: at, top: 0, x0: 0, lives, max: lives, safe: 0, home: null, over: null, ev: [], chase: null,
     p: { x: 0, y: 0, vx: 0, vy: 0, face: 1, on: null, air: 0, buf: 0, low: false, act: null, wait: 0, hang: null, half: W.half, h: W.tall, land: 9, st: 0 } };
   const g = new Course(r), P = only || C.p.split(' '), [a, b] = d || C.d; g.floor(15); if (n === 0) g.coins(5, .8, 5);
   P.forEach((k, i) => { r.d = a + (b - a) * i / Math.max(1, P.length - 1); r.was = k; if (k === '|') { const x = g.floor(7) + 3; r.flags.push(g.add({ k: 'check', x, y: r.gy, n: r.flags.length + 1 })); } else PIECES[k](g, r.d); });
@@ -82,6 +82,16 @@ export const part = (r) => clamp(r.top / r.len);
 const FIX = { ground: 1, crate: 1, plat: 1, lift: 1, spikes: 1, bag: 1, jet: 1, hook: 1, gate: 1 };
 export function copy(r) { const m = new Map(), o = r.o.map((q) => { if (FIX[q.k]) return q; const c = { ...q }; m.set(q, c); return c; }), p = { ...r.p, act: r.p.act && { ...r.p.act }, hang: r.p.hang && { ...r.p.hang } }; p.on = m.get(p.on) || p.on; return { ...r, o, p, ev: [], lastG: r.lastG && (o[o.indexOf(r.lastG)] || r.lastG) }; }
 
+// a hit costs a life, and for a moment nothing can hurt them. After a fall they stand where the ground was safe last. No life left: over
+const SAFE = 110; function lose(r, how, say) {
+  const p = r.p; if (r.over || (r.safe && how !== 'pit')) return; if (r.lives <= 1) { r.lives = 0; r.over = how; say('die', { how }); return; }
+  r.lives--; r.safe = SAFE; p.hang = null; say('hurt', { how });
+  if (how === 'pit') { const h = r.home || { x: r.x0, y: 0 }; p.x = h.x; p.y = h.y; p.vx = p.vy = 0; p.air = 99; p.buf = 0; p.act = null; p.low = false; p.h = RUNNER[r.who].tall; }
+  else if (how !== 'caught') { p.vy = .1; p.vx = -.05 * p.face; p.on = null; p.air = 99; p.held = false; }
+  if (r.chase !== null) r.chase = Math.min(r.chase, p.x - 7);
+}
+// remembers the last good place to stand
+function home(r) { const p = r.p, g = p.on; if (g?.k !== 'ground' || p.low || p.act || r.safe || p.x < g.x0 + .7 || p.x > g.x1 - .7 || r.o.some((o) => (o.k === 'spikes' && o.x0 < p.x + 1 && o.x1 > p.x - 1) || ((o.k === 'jet' || o.k === 'bag') && Math.abs(o.x - p.x) < (o.k === 'bag' ? 2.6 : 1)) || (o.k === 'walker' && !o.dead && Math.abs((o.X ?? o.x) - p.x) < 1.5))) return; r.home = { x: p.x, y: p.y }; }
 const solid = (o) => o.k === 'crate' || o.k === 'ground' || (o.k === 'wall' && !o.gone), boxOf = (o) => (o.k === 'ground' ? [o.x0, o.x1, DEEP, o.y] : [o.x0, o.x1, o.y0, o.y1]);
 const near = (o, x) => (o.x0 !== undefined ? o.x1 > x - 3 && o.x0 < x + 3 : o.k === 'lift' ? Math.abs(o.cx - x) < 4 : Math.abs(o.x - x) < 4);
 const blocked = (r, x0, x1, y0, y1) => r.o.some((o) => { if (!solid(o)) return false; const b = boxOf(o); return b[0] < x1 && b[1] > x0 && b[2] < y1 && b[3] > y0; });
@@ -90,7 +100,7 @@ export function ring(r) { const p = r.p; if (r.who !== 'quibbo' || p.hang) retur
 
 // inp: { x: -1 0 1, jump, act: held down; pj, pa: just pressed }
 export function step(r, inp) {
-  const p = r.p, W = RUNNER[r.who], ev = r.ev = [], say = (k, o = {}) => ev.push({ k, x: p.x, y: p.y, ...o }); if (r.over) return ev; r.t++;
+  const p = r.p, W = RUNNER[r.who], ev = r.ev = [], say = (k, o = {}) => ev.push({ k, x: p.x, y: p.y, ...o }); if (r.over) return ev; r.t++; if (r.safe) r.safe--; if (r.lives > 1) home(r);
   if (p.wait > 0) p.wait--; p.land++; if (inp.pj) p.buf = RULES.buffer; else if (p.buf > 0) p.buf--; const was = p.on; let carry = 0;
   // the thing they stand on takes them along
   if (was?.k === 'lift') { const a = liftAt(was, r.t - 1), b = liftAt(was, r.t); carry = b[0] - a[0]; p.y = b[1]; }
@@ -117,7 +127,7 @@ export function step(r, inp) {
 // on the tongue: always forward, fast in the middle. Lets go by itself at the end, or with the jump
 function swing(r, inp, say) {
   const p = r.p, h = p.hang; h.t++; h.L += (Math.min(h.L, RULES.rope) - h.L) * .12; const w = .024 + .026 * Math.max(0, Math.cos(h.a)), ox = p.x, oy = p.y; h.a += w; const x = h.x + Math.sin(h.a) * h.L * p.face, y = h.y - Math.cos(h.a) * h.L - 1.3; p.vx = x - ox; p.vy = y - oy;
-  const hit = move(r, x - ox, y - oy, say, true); if (r.over) return r.ev; if (h.a > .92 || hit || (h.t > 8 && inp.pj) || p.on) { if (!p.on) { p.vx = clamp(Math.cos(h.a) * w * h.L * 1.25, .04, .15) * p.face; p.vy = clamp(Math.sin(h.a) * w * h.L + .075, .02, .19); if (hit) p.vx = 0; p.held = true; p.air = 99; } p.hang = null; p.buf = 0; p.wait = 6; say('letgo'); }
+  const hit = move(r, x - ox, y - oy, say, true); if (r.over || !p.hang) return r.ev; if (h.a > .92 || hit || (h.t > 8 && inp.pj) || p.on) { if (!p.on) { p.vx = clamp(Math.cos(h.a) * w * h.L * 1.25, .04, .15) * p.face; p.vy = clamp(Math.sin(h.a) * w * h.L + .075, .02, .19); if (hit) p.vx = 0; p.held = true; p.air = 99; } p.hang = null; p.buf = 0; p.wait = 6; say('letgo'); }
   danger(r, say); after(r, say); return r.ev;
 }
 const beast = (o) => (o.k === 'walker' || o.k === 'spiky' || o.k === 'flyer') && !o.dead;
@@ -135,17 +145,17 @@ function move(r, dx, dy, say, hang) {
     if (b[0] >= p.x + p.half || b[1] <= p.x - p.half) continue;
     if (dy <= 0 && y0 >= b[3] - (b[2] === null ? (o.k === 'lift' ? .06 : .03) : .25) && p.y <= b[3] + (stood === o ? .02 : 0)) { p.y = b[3]; p.on = o; }
     else if (b[2] !== null && dy > 0 && y0 + p.h <= b[2] + .05 && p.y + p.h > b[2]) { p.y = b[2] - p.h; p.vy = 0; hit = true; } }
-  if (p.on && !stood) { p.land = 0; say('land', { v: -dy }); } if (p.on) p.vy = 0; if (p.y < -3.2) { r.over = 'pit'; say('die', { how: 'pit' }); } return hit;
+  if (p.on && !stood) { p.land = 0; say('land', { v: -dy }); } if (p.on) p.vy = 0; if (p.y < -3.2) lose(r, 'pit', say); return hit;
 }
 // what hurts
 function danger(r, say) {
-  const p = r.p, low = r.who === 'glubbok' && p.low, roll = p.act?.k === 'roll', m = .07, a = [p.x - p.half + m, p.x + p.half - m, p.y + .03, p.y + p.h - .1], over = (x0, x1, y0, y1) => x0 < a[1] && x1 > a[0] && y0 < a[3] && y1 > a[2], dead = (how) => { if (r.over) return; r.over = how; say('die', { how }); };
+  const p = r.p, low = r.who === 'glubbok' && p.low, roll = p.act?.k === 'roll', m = .07, a = [p.x - p.half + m, p.x + p.half - m, p.y + .03, p.y + p.h - .1], over = (x0, x1, y0, y1) => x0 < a[1] && x1 > a[0] && y0 < a[3] && y1 > a[2], dead = (how) => lose(r, how, say);
   for (const o of r.o) {
     if (o.dt !== undefined) o.dt++;
     if (o.k === 'coin') { if (!o.got && Math.abs(o.x - p.x) < p.half + .28 && o.y > p.y - .25 && o.y < p.y + Math.max(p.h, .6) + .25) { o.got = 1; r.coins++; say('coin', { x: o.x, y: o.y }); } continue; }
     if (o.k === 'crumble') { if (p.on === o && !o.n) { o.n = 1; say('crack', { x: (o.x0 + o.x1) / 2, y: o.y }); } else if (o.n) { if (++o.n > 170) o.n = 0; } continue; }
     if (o.k === 'gate') { if (r.foe ? p.x > r.foe.x - 3.5 : p.x > o.x) if (!r.over) { r.over = 'gate'; say('gate'); } continue; }
-    if (o.k === 'check') { if (!o.on && p.x > o.x) { o.on = 1; r.flag = o.n; say('check', { x: o.x, y: o.y + 1.6 }); } continue; }
+    if (o.k === 'check') { if (!o.on && p.x > o.x) { o.on = 1; r.flag = o.n; r.lives = r.max; say('check', { x: o.x, y: o.y + 1.6 }); } continue; }
     if (o.k === 'jet') { if (jetAt(o, r.t) === 2 && over(o.x - .13, o.x + .13, o.y, o.y + o.h)) dead('jet'); continue; }
     if (o.k === 'spikes') { if (!low && over(o.x0 + .14, o.x1 - .14, o.y, o.y + .30)) dead('spikes'); continue; }
     if (o.k === 'bag') { if (Math.abs(o.x - p.x) > 4) continue; const q = bagAt(o, r.t), bx = o.x + Math.sin(q) * 1.95, by = o.y - Math.cos(q) * 1.95; if (!low && over(bx - .26, bx + .26, by - .36, by + .36)) dead('bag'); continue; }
@@ -158,5 +168,5 @@ function danger(r, say) {
 function after(r, say) {
   if (r.p.x > r.top) r.top = r.p.x; if (r.chase === null || r.over) return;
   // the guards: never far away, and slower than whoever does not stop
-  if (r.top > r.x0 + 1.5) r.chase = Math.max(r.chase + RUNNER[r.who].v * .74, r.top - RULES.chase); if (r.p.x - r.p.half < r.chase) { r.over = 'caught'; say('die', { how: 'caught' }); }
+  if (r.top > r.x0 + 1.5) r.chase = Math.max(r.chase + RUNNER[r.who].v * .74, r.top - RULES.chase); if (r.p.x - r.p.half < r.chase) lose(r, 'caught', say);
 }

@@ -133,13 +133,14 @@ export class RunView {
 }
 
 // ---- the display ----
+const HEART = '<svg viewBox="0 0 60 56"><path class="h" d="M30 51C17 41 5 31 5 18C5 9 11 4 18 5C24 5 28 9 30 14C33 8 38 4 44 5C51 6 56 11 55 19C54 32 42 42 30 51Z"/><path class="s" d="M13 20C12 15 15 12 19 12"/></svg>';
 export class RunHud {
   constructor(root) { this.o = root; }
   // R: the room, tip: show the keys
   start(r, R, tip) {
-    const s = RUNNER[r.who].skill, n = ROOMS.indexOf(r.room); this.o.hidden = false; this.was = {}; this.o.innerHTML = `<div class="rmap" aria-label="Room ${n + 1} of ${ROOMS.length}">${ROOMS.map((k, i) => `<i class="${i < n ? 'done' : i === n ? 'now' : ''}"><b></b></i>`).join('')}</div><div class="rname">${R.name}</div><div class="gold"><i></i><b class="co">0</b></div><div class="say"></div><div class="talk" hidden></div>${tip ? `<div class="tip run">${frame(1000, 60, { w: 4, seed: 8, j: 5 })}<span>${key('A')}${key('D')}<em>run</em></span><span>${key('W')}<em>jump, hold = higher</em></span><span>${key('J')}<em>${s[0]}</em></span></div>` : ''}`; this.words = this.o.querySelector('.say'); this.bar = this.o.querySelector('.now b');
+    const s = RUNNER[r.who].skill, n = ROOMS.indexOf(r.room); this.o.hidden = false; this.was = {}; this.o.innerHTML = `<div class="rmap" aria-label="Room ${n + 1} of ${ROOMS.length}">${ROOMS.map((k, i) => `<i class="${i < n ? 'done' : i === n ? 'now' : ''}"><b></b></i>`).join('')}</div><div class="rname">${R.name}</div><div class="lives" role="img">${Array.from({ length: r.max }, () => HEART).join('')}</div><div class="gold"><i></i><b class="co">0</b></div><div class="say"></div><div class="talk" hidden></div>${tip ? `<div class="tip run">${frame(1000, 60, { w: 4, seed: 8, j: 5 })}<span>${key('A')}${key('D')}<em>run</em></span><span>${key('W')}<em>jump, hold = higher</em></span><span>${key('J')}<em>${s[0]}</em></span></div>` : ''}`; this.words = this.o.querySelector('.say'); this.bar = this.o.querySelector('.now b');
   }
-  update(r) { const u = Math.round(part(r) * 200) / 200; if (this.was.u !== u) { this.was.u = u; this.bar?.style.setProperty('--p', u); } if (this.was.c !== r.coins) { const g = this.o.querySelector('.gold'); if (!g) return; g.lastChild.textContent = r.coins; if (this.was.c !== undefined) { g.classList.remove('pop'); void g.offsetWidth; g.classList.add('pop'); } this.was.c = r.coins; } }
+  update(r) { if (this.was.l !== r.lives) { this.was.l = r.lives; const l = this.o.querySelector('.lives'); if (l) { l.setAttribute('aria-label', `${r.lives} of ${r.max} lives`); [...l.children].forEach((h, i) => h.classList.toggle('off', i >= r.lives)); } } const u = Math.round(part(r) * 200) / 200; if (this.was.u !== u) { this.was.u = u; this.bar?.style.setProperty('--p', u); } if (this.was.c !== r.coins) { const g = this.o.querySelector('.gold'); if (!g) return; g.lastChild.textContent = r.coins; if (this.was.c !== undefined) { g.classList.remove('pop'); void g.offsetWidth; g.classList.add('pop'); } this.was.c = r.coins; } }
   // somebody says something. face: their picture
   talk(name, face, color, text) { const t = this.o.querySelector('.talk'); if (!t) return; t.hidden = false; t.innerHTML = `${frame(620, 130, { w: 5, seed: 5 })}<img src="${face}" alt=""><p><b style="color:${color}">${name}</b>${text}</p>`; }
   tipOff() { this.o.querySelector('.tip')?.classList.add('off'); }

@@ -91,7 +91,7 @@ export class Menus {
     if (this.app.phone) return this.phone();
     this.app.scene('title'); this.page('title', `<h1 class="logo"><canvas role="img" aria-label="Krakato"></canvas></h1>
 <nav aria-label="Main menu">${item('fight', 'Fight', { cls: 'main', seed: 4 })}${item('story', 'Story', { seed: 5 })}${item('learn', 'Tutorial', { seed: 6 })}${item('train', 'Practice', { seed: 7 })}${item('help', 'How to play', { seed: 9 })}${item('sound', 'Sound', { seed: 12 })}${boxItem()}</nav>
-${FIGHTERS.map((w, i) => `<p class="note n${i + 1}"><strong>${WHO[w].name}</strong><br>${NOTE[w]}</p>`).join('')}`, [['fight'], ['story'], ['learn'], ['train'], ['help'], ['sound'], ...boxRow()]);
+<p class="note lead"><strong>${WHO[S.who].name}</strong><br>${NOTE[S.who]}</p>`, [['fight'], ['story'], ['learn'], ['train'], ['help'], ['sound'], ...boxRow()]);
   }
   // keep: back from the next page, so the check marks are still there
   select(train, learn, keep, runs) {
@@ -117,7 +117,7 @@ ${FIGHTERS.map((w, i) => `<p class="note n${i + 1}"><strong>${WHO[w].name}</stro
   belt(b) { this.card('belt', { head: b.title, color: COL.yellow, text: b.text, buttons: [['again', 'Run!']] }); }
   ending(r) { this.card('ending', { head: 'The belt is back!', color: COL.yellow, text: END[r.who], facts: [['Coins', r.coins], ['Mistakes', r.falls]], buttons: [['other', 'Play as another'], ['home', 'Menu']] }); }
   // how the way through the tower is played
-  runList(w) { const [n, t] = RUNNER[w].skill; return `<div class="moves"><h3>On the way</h3><div>${K('A', 'D')}</div><span><b>Run</b></span><div>${K('W')}</div><span><b>Jump</b>Hold it to jump higher. Land on guards to beat them, but not on spikes</span><div>${K('J')}</div><span><b>${n}</b>${t}</span><h3>Good to know</h3><p class="rule">One hit, and you are back at the last flag. Whoever waits at the exit wants a fight.</p></div>`; }
+  runList(w) { const [n, t] = RUNNER[w].skill; return `<div class="moves"><h3>On the way</h3><div>${K('A', 'D')}</div><span><b>Run</b></span><div>${K('W')}</div><span><b>Jump</b>Hold it to jump higher. Land on guards to beat them, but not on spikes</span><div>${K('J')}</div><span><b>${n}</b>${t}</span><h3>Good to know</h3><p class="rule">You have three lives. When they are gone, you are back at the last flag, and every flag fills them up. Whoever waits at the exit wants a fight.</p></div>`; }
   pause(w, train, run) { this.o.innerHTML = ''; this.root = this.o; this.rows = []; this.el = null; this.stack = []; this.name = 'pause'; this.runs = !!run; this.learn = this.learn && !run; this.sheet(`<h2>Pause</h2><div class="cols"><div class="list">${item('resume', 'Continue', { seed: 4 })}${item('again', run === 'run' ? 'Last flag' : 'Start again', { seed: 6 })}${item('other', 'Other fighter', { seed: 8 })}${item('sound', 'Sound', { seed: 10 })}${boxItem(train)}${item('home', 'Main menu', { seed: 12 })}</div>${run === 'run' ? this.runList(w) : moveList(w)}</div>`, [['resume'], ['again'], ['other'], ['sound'], ...boxRow(train), ['home']]); this.root.dataset.pause = 1; }
   // the tutorial is over
   learned(w) { this.clear(); this.root = this.o; this.name = 'learned'; this.sheet(`<h2>You know it all!</h2><p class="end-text">${WHO[w].name} is ready for a real fight. Start on Easy and block a lot.</p><div class="list row">${item('fight', 'Fight', { seed: 4 })}${item('train', 'Practice', { seed: 7 })}${item('home', 'Menu', { seed: 12 })}</div>`, [['fight', 'train', 'home']]); this.root.dataset.done = 1; this.root.firstChild.classList.add('small'); }
