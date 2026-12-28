@@ -25,8 +25,11 @@ class Bar {
 }
 export class Hud {
   constructor(root) { this.o = root; this.t = 0; addEventListener('resize', () => this.bars?.forEach((b) => b.size())); }
+  // the keys of the friend do not come
+  waits(on) { if (on === !!this.slow) return; this.slow?.remove(); this.slow = null; if (on) { const d = this.slow = document.createElement('p'); d.className = 'slow'; d.setAttribute('role', 'status'); d.textContent = 'Waiting for your friend'; this.o.append(d); } }
   start(f, o = {}) {
-    this.f = f; this.train = o.train; this.o.hidden = false; const side = (i) => { const w = f.p[i].who, c = f.p[i].cast, pic = c?.face || w; return `<div class="side ${i ? 'r' : 'l'}"><canvas></canvas><div class="face">${disc(i ? '#c9d6a2' : '#c9d6a2')}${['ok', 'hurt', 'tired', 'win'].map((s) => `<img src="img/${pic}-${s}.webp" class="${s}" alt="">`).join('')}</div><div class="name co" style="color:${c?.color || COL[w]}">${c?.name || WHO[w].name}</div><div class="power">${power(i + 3)}<b class="co">${i || o.watch ? '' : key('E')}Super!</b></div><div class="wins"></div></div>`; };
+    this.slow = null;
+    this.f = f; this.train = o.train; this.o.hidden = false; const side = (i) => { const w = f.p[i].who, c = f.p[i].cast, pic = c?.face || w; return `<div class="side ${i ? 'r' : 'l'}"><canvas></canvas><div class="face">${disc(i ? '#c9d6a2' : '#c9d6a2')}${['ok', 'hurt', 'tired', 'win'].map((s) => `<img src="img/${pic}-${s}.webp" class="${s}" alt="">`).join('')}</div><div class="name co" style="color:${c?.color || COL[w]}">${c?.name || WHO[w].name}${o.net && i === o.me ? '<em>You</em>' : ''}</div><div class="power">${power(i + 3)}<b class="co">${i !== (o.me || 0) || o.watch ? '' : key('E')}Super!</b></div><div class="wins"></div></div>`; };
     this.o.innerHTML = side(0) + side(1) + `<div class="clock">${blot()}<b></b></div><div class="combo co l"></div><div class="combo co r"></div><div class="say"></div>`; const q = (s) => [...this.o.querySelectorAll(s)];
     this.bars = q('.side canvas').map((c, i) => new Bar(c, f.p[i].cast?.look || f.p[i].who, !!i)); this.faces = q('.face'); this.wins = q('.wins'); this.power = q('.power'); this.pw = [-1, -1]; this.combos = q('.combo'); this.clock = q('.clock')[0]; this.num = q('.clock b')[0]; this.mood = ['', '']; this.hurt = [0, 0]; this.ct = [0, 0]; this.sec = null; this.words = q('.say')[0]; this.round();
   }
