@@ -1,11 +1,11 @@
 // Playing against a friend over the internet. Both browsers calculate the same fight and send each other only the keys, a few times each, so that a lost packet does not matter.
 // A key counts a few steps later than it was pressed, on both sides at the same step, so there is time for it to arrive. Whoever has no keys of the other one yet waits.
-import { FIGHTERS } from './data.js';
-const NAMES = ['lp', 'mp', 'hp', 'lk', 'mk', 'hk', 'sp', 'su'];
+import { FIGHTERS } from './data.js'; import { CARDS, draw } from './cards.js';
+const NAMES = ['lp', 'mp', 'hp', 'lk', 'mk', 'hk', 'sp', 'su', 'th'], ALL = 9 << NAMES.length;
 // one step of keys as a small number
-export const pack = (i) => (i.x + 1) + (i.y + 1) * 3 + 9 * i.press.reduce((m, b) => m | (1 << NAMES.indexOf(b)), 0);
+export const pack = (i) => (i.x + 1) + (i.y + 1) * 3 + 9 * i.press.reduce((m, b) => NAMES.includes(b) ? m | (1 << NAMES.indexOf(b)) : m, 0);
 export const unpack = (n) => ({ x: n % 3 - 1, y: Math.floor(n / 3) % 3 - 1, press: NAMES.filter((_, i) => Math.floor(n / 9) & (1 << i)) });
-const valid = (n) => Number.isInteger(n) && n >= 0 && n < 9 * 256;
+const valid = (n) => Number.isInteger(n) && n >= 0 && n < ALL;
 // a number that is different as soon as anything in the fight is different
 const num = new Float64Array(1), bits = new Uint32Array(num.buffer);
 export function print(f) { let h = 2166136261; const add = (x) => { num[0] = +x || 0; h = Math.imul(h ^ bits[0], 16777619); h = Math.imul(h ^ bits[1], 16777619); }; add(f.time); add(f.stop); add(f.dark); for (const p of f.p) for (const k of ['x', 'y', 'vx', 'vy', 'hp', 'power', 't', 'seg', 'stun', 'face', 'wins']) add(p[k]); return h >>> 0; }
@@ -55,7 +55,7 @@ export async function peerLink(host, code, on, opt = {}) {
 // The one who made the room (0) decides what is true: who fights, where, and when it starts. The other one (1) sends wishes.
 export class Room {
   // on: { code, open, change, go(game), gone(why) }
-  constructor(on, link = peerLink, ver = '') { this.on = on; this.link = link; this.ver = ver; this.me = 0; this.code = ''; this.here = false; this.v = 0; this.game = 0; this.who = [null, null]; this.ready = [false, false]; this.place = null; this.times = []; this.last = 0; this.heard = 0; this.step = null; this.delay = 3; }
+  constructor(on, link = peerLink, ver = '') { this.on = on; this.link = link; this.ver = ver; this.me = 0; this.code = ''; this.here = false; this.v = 0; this.game = 0; this.who = [null, null]; this.ready = [false, false]; this.place = null; this.times = []; this.last = 0; this.heard = 0; this.step = null; this.delay = 3; this.cards = false; this.card = ''; this.deck = []; }
   async start(code) {
     this.me = code ? 1 : 0; this.code = code || newCode(); this.dead = false;
     const on = { ready: () => this.on.code(this.code), open: () => { this.heard = performance.now(); this.send({ k: 'hi', ver: this.ver }); this.beat = setInterval(() => this.pulse(), 500); }, data: (m) => this.hear(m), close: () => this.end('left'), error: (why) => { if (why === 'used' && !this.me && !this.dead) { this.con?.close(); return this.start(); } this.end(why); } };
@@ -75,7 +75,7 @@ export class Room {
     if (m.k === 'hi') { if (m.ver !== this.ver) return this.end('old', true); if (!this.here) { this.here = true; this.on.open(); if (!this.me) this.share(); } return; }
     if (m.k === 'wish' && !this.me && this.here) { if (!(m.v > this.v1 || !this.v1) || m.g !== this.game) return; this.v1 = m.v; const w = FIGHTERS.includes(m.who) ? m.who : null; if (w) this.who[1] = w; this.ready[1] = !!m.ready && !!w; return this.share(); }
     if (m.k === 'room' && this.me) {
-      if (!(m.v > this.v) || !Array.isArray(m.who) || !Array.isArray(m.ready)) return; this.v = m.v; const w = (x) => (FIGHTERS.includes(x) ? x : null), new_ = m.game > this.game, mine = [this.who[1], this.ready[1]]; this.who = [w(m.who[0]), w(m.who[1])]; this.place = ['ring', 'temple'].includes(m.place) ? m.place : null; this.ready = [!!m.ready[0], !!m.ready[1]];
+      if (!(m.v > this.v) || !Array.isArray(m.who) || !Array.isArray(m.ready)) return; this.v = m.v; const w = (x) => (FIGHTERS.includes(x) ? x : null), new_ = m.game > this.game, mine = [this.who[1], this.ready[1]]; this.who = [w(m.who[0]), w(m.who[1])]; this.place = ['ring', 'temple'].includes(m.place) ? m.place : null; this.ready = [!!m.ready[0], !!m.ready[1]]; this.cards = !!m.cards; this.card = typeof m.card === 'string' && Object.hasOwn(CARDS, m.card) ? m.card : '';
       // the other one has not heard the last wish yet: it still counts on this side
       if (!new_ && m.s < (this.mv || 0)) [this.who[1], this.ready[1]] = mine;
       if (new_ && this.who[0] && this.who[1] && this.place) { this.game = m.game; return this.go(Math.max(2, Math.min(10, m.d | 0))); } this.on.change();
@@ -83,13 +83,15 @@ export class Room {
   }
   // the host: something has changed. Tells the other one, and starts when both are ready
   share() {
-    const go = this.here && this.ready[0] && this.ready[1] && this.who[0] && this.who[1] && this.place; if (go) { this.game++; this.delay = this.wish(); this.ready = [false, false]; }
-    this.send({ k: 'room', v: ++this.v, who: this.who, place: this.place, ready: this.ready, game: this.game, d: this.delay, s: this.v1 || 0 }); if (go) this.go(this.delay); else this.on.change();
+    const go = this.here && this.ready[0] && this.ready[1] && this.who[0] && this.who[1] && this.place; if (go) { this.game++; this.card = this.cards ? draw(this.deck) : ''; this.delay = this.wish(); if (CARDS[this.card]?.fast) this.delay = Math.min(10, Math.ceil(this.delay * CARDS[this.card].fast)); this.ready = [false, false]; }
+    this.send({ k: 'room', v: ++this.v, who: this.who, place: this.place, ready: this.ready, game: this.game, d: this.delay, s: this.v1 || 0, cards: this.cards, card: this.card }); if (go) this.go(this.delay); else this.on.change();
   }
-  go(d) { const g = this.game; this.ready = [false, false]; this.step = new Lockstep(this.me, d, (m) => this.send({ ...m, g })); this.on.go({ who: [...this.who], place: this.place, d }); }
-  // what the player on this side wants: { who, place, ready }
+  go(d) { const g = this.game; this.ready = [false, false]; this.step = new Lockstep(this.me, d, (m) => this.send({ ...m, g })); this.on.go({ who: [...this.who], place: this.place, d, cards: !!this.card, card: this.card, seed: this.seed() }); }
+  // both have the same number for everything that happens by chance: from the code of the room and the number of the game
+  seed() { let h = this.game * 7919 + 1; for (const c of this.code) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h | 0 || 1; }
+  // what the player on this side wants: { who, place, ready, cards }
   want(o) {
-    const i = this.me; if (o.who) { this.who[i] = o.who; this.ready[i] = false; } if (o.place && !i) this.place = o.place; if ('ready' in o) this.ready[i] = o.ready && !!this.who[i];
+    const i = this.me; if (o.who) { this.who[i] = o.who; this.ready[i] = false; } if (o.place && !i) this.place = o.place; if ('cards' in o && !i) this.cards = !!o.cards; if ('ready' in o) this.ready[i] = o.ready && !!this.who[i];
     if (!i) return this.share(); this.mv = (this.mv || 0) + 1; this.send({ k: 'wish', v: this.mv, g: this.game, who: this.who[1], ready: this.ready[1] }); this.on.change();
   }
   end(why, tell) { if (this.dead) return; this.stop(tell ? { k: 'hi', ver: this.ver } : null); this.on.gone(why); }
