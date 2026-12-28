@@ -8,7 +8,7 @@ import { AIR, DUO, Room, WALL, fetchPlace, mat, soft } from './stage.js';
 import { shader } from './fx.js';
 import { INK } from './pen.js';
 
-import { frame, key } from './art.js';
+import { frame } from './art.js'; import { cap, caps } from './keys.js';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t, TAU = Math.PI * 2, PLANE = new THREE.PlaneGeometry(1, 1);
 const HIP = AT.hip, HR = AT.hr, CH = AT.ch, HD = AT.hd, LH = AT.lh, RH = AT.rh, LF = AT.lf, RF = AT.rf, ALL = AT.all, FACE = AT.face, TO = AT.tongue;
 
@@ -138,7 +138,7 @@ export class RunHud {
   constructor(root) { this.o = root; }
   // R: the room, tip: show the keys
   start(r, R, tip) {
-    const s = RUNNER[r.who].skill, n = ROOMS.indexOf(r.room); this.o.hidden = false; this.was = {}; this.o.innerHTML = `<div class="rmap" aria-label="Room ${n + 1} of ${ROOMS.length}">${ROOMS.map((k, i) => `<i class="${i < n ? 'done' : i === n ? 'now' : ''}"><b></b></i>`).join('')}</div><div class="rname">${R.name}</div><div class="lives" role="img">${Array.from({ length: r.max }, () => HEART).join('')}</div><div class="gold"><i></i><b class="co">0</b></div><div class="say"></div><div class="talk" hidden></div>${tip ? `<div class="tip run">${frame(1000, 60, { w: 4, seed: 8, j: 5 })}<span>${key('A')}${key('D')}<em>run</em></span><span>${key('W')}<em>jump, hold = higher</em></span><span>${key('J')}<em>${s[0]}</em></span></div>` : ''}`; this.words = this.o.querySelector('.say'); this.bar = this.o.querySelector('.now b');
+    const s = RUNNER[r.who].skill, n = ROOMS.indexOf(r.room); this.o.hidden = false; this.was = {}; this.o.innerHTML = `<div class="rmap" aria-label="Room ${n + 1} of ${ROOMS.length}">${ROOMS.map((k, i) => `<i class="${i < n ? 'done' : i === n ? 'now' : ''}"><b></b></i>`).join('')}</div><div class="rname">${R.name}</div><div class="lives" role="img">${Array.from({ length: r.max }, () => HEART).join('')}</div><div class="gold"><i></i><b class="co">0</b></div><div class="say"></div><div class="talk" hidden></div>${tip ? `<div class="tip run">${frame(1000, 60, { w: 4, seed: 8, j: 5 })}<span>${caps('left', 'right')}<em>run</em></span><span>${cap('up')}<em>jump, hold = higher</em></span><span>${cap('lk')}<em>${s[0]}</em></span></div>` : ''}`; this.words = this.o.querySelector('.say'); this.bar = this.o.querySelector('.now b');
   }
   update(r) { if (this.was.l !== r.lives) { this.was.l = r.lives; const l = this.o.querySelector('.lives'); if (l) { l.setAttribute('aria-label', `${r.lives} of ${r.max} lives`); [...l.children].forEach((h, i) => h.classList.toggle('off', i >= r.lives)); } } const u = Math.round(part(r) * 200) / 200; if (this.was.u !== u) { this.was.u = u; this.bar?.style.setProperty('--p', u); } if (this.was.c !== r.coins) { const g = this.o.querySelector('.gold'); if (!g) return; g.lastChild.textContent = r.coins; if (this.was.c !== undefined) { g.classList.remove('pop'); void g.offsetWidth; g.classList.add('pop'); } this.was.c = r.coins; } }
   // somebody says something. face: their picture
