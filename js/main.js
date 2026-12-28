@@ -245,8 +245,7 @@ function fallen(r) { const p = r.p; p.on = null; p.hang = p.act = null; p.vy -= 
 
 // ---- the fight behind the main menu ----
 // two bots, without any sound. Their health never goes down, so the fight has no end. Every visit shows another two, and the other arena
-// SIDE: so much of the picture on the left lies under the menu. The two of them fight in the rest
-const SIDE = () => clamp(.5 - 4 * U() / innerWidth, .3, .5), place = (k) => (G.made ||= {})[k] ||= PLACES[k][2](fight).then((s) => { s.o.visible = false; return stages[k] = s; }).catch((e) => { delete G.made[k]; throw e; });
+const place = (k) => (G.made ||= {})[k] ||= PLACES[k][2](fight).then((s) => { s.o.visible = false; return stages[k] = s; }).catch((e) => { delete G.made[k]; throw e; });
 let bout = Math.floor(Math.random() * 6), before = Math.random() < .5 ? 'ring' : 'temple'; const other = () => (before === 'ring' ? 'temple' : 'ring'); const dim = $('#dim');
 function hide() { const s = G.show; G.show = null; root.classList.remove('show'); dim.className = ''; clearTimeout(s.wait); fx.clear(); for (const q of F) q.foe = null; Object.assign(view, s.eye); for (const k in stages) stages[k].o.visible = false; world.tint.value.set('#ffffff'); }
 // eye: how fine the picture is drawn. What the menu changes there does not count for the fights
@@ -256,7 +255,7 @@ const next = (s) => { if (G.show === s) pair(s).catch(() => { if (G.show === s) 
 async function pair(s) {
   const n = bout++, k = other(), st = stages[k] || await place(k); if (G.show !== s) return; if (!G.warm) { warm(); await sleep(30); if (G.show !== s) return; } before = k; const who = PAIRS[n % PAIRS.length].map((i) => FIGHTERS[i]), f = newFight(...who, { quick: 1, time: Infinity });
   fx.clear(); s.acc = 0; for (const q of F) q.o.visible = false; for (const q of F) q.foe = null; s.F = who.map((w) => F[FIGHTERS.indexOf(w)]); s.F.forEach((q, i) => { fight.add(q.o); q.o.visible = true; q.reset(); q.clip = null; q.fig.dry = false; q.paint = q.want1 = q.fig.m.u.paint.value = 1; q.face = i ? -1 : 1; q.foe = s.F[1 - i]; });
-  for (const j in stages) stages[j].o.visible = j === k; s.st = st; st.push[0] = st.push[1] = 0; world.tint.value.set(TONE[k]); view.scene = fight; view.r.setClearColor('#6f6780', 1); s.b = [0, 1].map((i) => new Brain(i, 2, Math.random, { rest: 5 })); s.f = f; for (let i = 0; i < 2; i++) showStep(s); for (const q of s.F) { q.x = q.x1; q.y = q.y1; } view.beside(1, s.F[0], s.F[1], SIDE(), true); dim.className = '';
+  for (const j in stages) stages[j].o.visible = j === k; s.st = st; st.push[0] = st.push[1] = 0; world.tint.value.set(TONE[k]); view.scene = fight; view.r.setClearColor('#6f6780', 1); s.b = [0, 1].map((i) => new Brain(i, 2, Math.random, { rest: 5 })); s.f = f; for (let i = 0; i < 2; i++) showStep(s); for (const q of s.F) { q.x = q.x1; q.y = q.y1; } view.whole(); dim.className = '';
 }
 function showStep(s) {
   const f = s.f, still = { x: 0, y: 0, press: [] }; for (const p of f.p) p.hp = p.max; const ev = step(f, f.phase === 'fight' ? s.b.map((b) => b.act(f)) : [still, still]).slice(); s.F.forEach((q, i) => q.update(f.p[i], f, f.p[1 - i], 1 / 60)); const kind = (i) => s.F[i].kind, wow = (c) => { s.st.cheer = Math.max(s.st.cheer, c); };
@@ -268,7 +267,7 @@ function showStep(s) {
 }
 function showFrame(s, dt) {
   const f = s.f; if (!f) return; s.acc += dt * 60; let n = 0; while (s.acc >= 1 && n++ < 4) { s.acc--; showStep(s); } if (s.acc >= 1) s.acc = 0; const [a, b] = s.F, d = dt, al = clamp(s.acc);
-  fx.update(d); s.st.update(d, f); a.draw(al, d); b.draw(al, d); fx.follow(0, a, f.p[0]); fx.follow(1, b, f.p[1]); view.beside(dt, a, b, SIDE()); view.draw(); if (!app.wiping) view.watch(dt);
+  fx.update(d); s.st.update(d, f); a.draw(al, d); b.draw(al, d); fx.follow(0, a, f.p[0]); fx.follow(1, b, f.p[1]); view.whole(); view.draw(); if (!app.wiping) view.watch(dt);
 }
 // what comes later is made ready while nobody waits for it: the other arena and the drawings of the finishers, one at a time
 function warm() { if (G.warm) return; G.warm = true; const home = F.map((q) => q.o.parent); for (const q of F) fight.add(q.o); view.ready(fight, fx.textures); F.forEach((q, i) => home[i].add(q.o)); if (!phone) prepare(); }
