@@ -1,7 +1,7 @@
 // What you see during a fight: health bars, heads, clock, combos, big words. The words are real text, the bars are painted.
 import { INK, brush, rnd, stroke, curve } from './pen.js';
 import { COL, blot, disc, frame, key, medal, power, swash } from './art.js';
-import { WHO, RULE } from './data.js'; import { cap, caps, job } from './keys.js';
+import { WHO, RULE } from './data.js'; import { CARDS } from './cards.js'; import { cardOf, picture } from './cardart.js'; import { cap, caps, job } from './keys.js';
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; }, W = 370, H = 90, A = 12, B = 352, clamp = (x) => Math.max(0, Math.min(1, x));
 const SHADE = { quibbo: ['#e9a63f', '#c97a2c', '#f8d284'], glubbok: ['#8bb23a', '#547842', '#cfe07a'], rukko: ['#d6588c', '#96345f', '#f4adc8'], quibbo2: ['#8f74d6', '#5d4699', '#cdbcf6'], glubbok2: ['#a77bd8', '#6a4a9c', '#dcc6f6'], rukko2: ['#5aa6d0', '#336f96', '#b5dcf0'], guard: ['#6d92d4', '#3d5a9c', '#b4ccf2'], don: ['#efb63a', '#b9762a', '#ffe89a'] };
 // one painted bar. It starts at the head and gets shorter towards it
@@ -29,15 +29,21 @@ export class Hud {
   waits(on) { if (on === !!this.slow) return; this.slow?.remove(); this.slow = null; if (on) { const d = this.slow = document.createElement('p'); d.className = 'slow'; d.setAttribute('role', 'status'); d.textContent = 'Waiting for your friend'; this.o.append(d); } }
   start(f, o = {}) {
     this.slow = null;
-    this.f = f; this.train = o.train; this.o.hidden = false; const side = (i) => { const w = f.p[i].who, c = f.p[i].cast, pic = c?.face || w; return `<div class="side ${i ? 'r' : 'l'}"><canvas></canvas><div class="face ${c?.two ? 'two-' + w : ''}">${disc(i ? '#c9d6a2' : '#c9d6a2')}${['ok', 'hurt', 'tired', 'win'].map((s) => `<img src="img/${pic}-${s}.webp" class="${s}" alt="">`).join('')}</div><div class="name co" style="color:${c?.color || COL[w]}">${c?.name || WHO[w].name}${o.net && i === o.me ? '<em>You</em>' : ''}</div><div class="power">${power(i + 3)}<b class="co">${i !== (o.me || 0) || o.watch ? '' : cap('su')}Super!</b></div><div class="wins"></div></div>`; };
+    this.f = f; this.train = o.train; this.o.hidden = false; const side = (i) => { const w = f.p[i].who, c = f.p[i].cast, pic = c?.face || w; return `<div class="side ${i ? 'r' : 'l'}"><canvas></canvas><div class="face ${c?.two ? 'two-' + w : ''}">${disc(i ? '#c9d6a2' : '#c9d6a2')}${['ok', 'hurt', 'tired', 'win'].map((s) => `<img src="img/${pic}-${s}.webp" class="${s}" alt="">`).join('')}</div><div class="name co" style="color:${c?.color || COL[w]}">${c?.name || WHO[w].name}${o.net && i === o.me ? '<em>You</em>' : ''}</div><div class="power">${power(i + 3)}<b class="co">${i !== (o.me || 0) || o.watch ? '' : cap('su')}Super!</b></div><div class="wins${f.need > 3 ? ' many' : ''}"></div></div>`; };
     this.o.innerHTML = side(0) + side(1) + `<div class="clock">${blot()}<b></b></div><div class="combo co l"></div><div class="combo co r"></div><div class="say"></div>`; const q = (s) => [...this.o.querySelectorAll(s)];
     this.bars = q('.side canvas').map((c, i) => new Bar(c, f.p[i].cast?.look || f.p[i].who, !!i)); this.faces = q('.face'); this.wins = q('.wins'); this.power = q('.power'); this.pw = [-1, -1]; this.combos = q('.combo'); this.clock = q('.clock')[0]; this.num = q('.clock b')[0]; this.mood = ['', '']; this.hurt = [0, 0]; this.ct = [0, 0]; this.sec = null; this.words = q('.say')[0]; this.round();
   }
-  round() { this.bars.forEach((b) => b.full()); this.wins.forEach((w, i) => { w.innerHTML = this.train ? '' : Array.from({ length: Math.max(RULE.wins, this.f.p[i].wins) }, (_, k) => medal(k < this.f.p[i].wins ? COL.yellow : null)).join(''); }); this.combos.forEach((c) => c.classList.remove('on')); this.hurt = [0, 0]; }
+  round() { this.bars.forEach((b) => b.full()); this.wins.forEach((w, i) => { w.innerHTML = this.train ? '' : Array.from({ length: Math.max(this.f.need, this.f.p[i].wins) }, (_, k) => medal(k < this.f.p[i].wins ? COL.yellow : null)).join(''); }); this.combos.forEach((c) => c.classList.remove('on')); this.hurt = [0, 0]; }
   face(i, s) { if (this.mood[i] === s) return; this.mood[i] = s; for (const m of this.faces[i].querySelectorAll('img')) m.classList.toggle('on', m.classList.contains(s)); }
   hit(e) {
-    const v = 1 - e.i, F = this.faces[v]; this.hurt[v] = .3 + e.w * .14; F.classList.remove('ouch'); void F.offsetWidth; F.classList.add('ouch'); const C = this.combos[e.i];
+    this.ouch(1 - e.i, e.w); const C = this.combos[e.i];
     const big = e.counter && e.w > 1; if (e.combo > 1 || big || this.train) { this.ct[e.i] = e.combo > 1 ? 1.3 : .8; C.innerHTML = `<b>${e.combo > 1 ? e.combo : big ? 'Counter!' : Math.round(e.dmg)}</b> <small>${e.combo > 1 ? 'hits' : big ? '' : 'damage'}</small>`; C.classList.add('on'); C.classList.remove('pop'); void C.offsetWidth; C.classList.add('pop'); }
+  }
+  ouch(v, w) { const F = this.faces[v]; this.hurt[v] = .3 + w * .14; F.classList.remove('ouch'); void F.offsetWidth; F.classList.add('ouch'); }
+  // the card of this fight: big in the middle, then small under the clock, where it stays. s: how many seconds it is big
+  deal(id, s) {
+    const c = cardOf(id, 'deal taped'), f = this.f; c.setAttribute('role', 'status'); this.o.append(c); requestAnimationFrame(() => requestAnimationFrame(() => c.classList.add('in')));
+    setTimeout(() => { if (this.f !== f || !c.isConnected) return; c.classList.add('off'); setTimeout(() => c.remove(), 420); const t = $(`<div class="tag"><span class="pic"></span><b>${CARDS[id].name}</b></div>`); this.o.append(t); picture(id).then((q) => { const k = document.createElement('canvas'); k.width = 200; k.height = 150; k.getContext('2d').drawImage(q, 0, 0, 200, 150); t.firstChild.append(k); }); }, s * 1000);
   }
   // the bar for the super move is full
   full(i) { const P = this.power[i]; P.classList.remove('pop'); void P.offsetWidth; P.classList.add('pop'); }

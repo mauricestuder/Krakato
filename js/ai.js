@@ -1,6 +1,5 @@
 // The computer's brain. It sees the fight a little late, like a person, decides every few steps, and remembers what you do often.
 import { blowOf, reach, top, NONE } from './sim.js';
-import { RULE } from './data.js';
 // see: reaction in steps, wits: how often it does the right thing, rest: pause between decisions, combo: how well it chains, spam: wits against somebody who does the same thing over and over, super: how often it thinks of the super move
 export const BRAIN = [{ see: 32, wits: .18, rest: 38, combo: .08, special: .2, spam: .18, super: .25 }, { see: 22, wits: .42, rest: 21, combo: .33, special: .5, spam: .9, super: .5 }, { see: 16, wits: .70, rest: 11, combo: .7, special: .8, spam: .93, super: .85 }];
 // 0 to 2, and everything in between
@@ -45,11 +44,11 @@ export class Brain {
       if (s.flat && me.st === 'free') { if (d < reach(me.M.cmk.seq[0], me) - .1 && rnd() < .4) return this.press(me, this.pick({ clk: 1, cmk: 1.4, chk: .4 }), out); out.y = d < 1.7 ? 1 : 0; if (out.y) { this.airhit = 1; return out; } out.x = -fwd; return out; }
       if (s.id === 'su' && you.who === 'glubbok' && me.st === 'free' && left < 9 && left > -4 && rnd() < .12) { out.y = 1; out.x = d > 1.6 ? fwd : 0; this.airhit = 1; return out; }
       if (s.id === 'sp' && me.st === 'free' && left > 4 && d > 1.5) { if (you.who !== 'quibbo') { if (you.who === 'rukko' && d > 2.2 && left > 6) return out; if (rnd() < (me.who === 'rukko' ? .1 : .5)) { out.y = 1; out.x = fwd; this.airhit = 1; return out; } } else if (me.d.crouch < s.b.y[0]) { out.y = -1; return out; } }
-      const up = me.st === 'free' && this.above(me, you, out); if (up) return up;
+      const up = me.st === 'free' && this.above(me, you, out, f); if (up) return up;
       out.x = -Math.sign(you.x - me.x) || -fwd; out.y = s.over || s.air ? 0 : s.low ? -1 : s.b && s.b.y[0] > me.d.crouch ? -1 : 0; return out;
     }
     if (me.st !== 'free') return out;
-    const up = this.above(me, you, out); if (up) return up;
+    const up = this.above(me, you, out, f); if (up) return up;
     if (this.freed) { this.freed = false; if (again && d < 1.7 && rnd() < wits) { this.wait = 0; const id = this.fits(me, you, d, 9, 'hard'); if (id) return this.press(me, id, out); } }
     // they do the same thing over and over: block it, jump over it, or hit first
     if (again && d < 2.6 && !['hit', 'fly', 'lie', 'rise'].includes(you.st) && this.idea !== 'none') {
@@ -94,9 +93,9 @@ export class Brain {
     else if (k === 'dsp') this.plan = you.who === 'quibbo' ? 'guard' : this.pick({ low: d < 2 ? 1 : 0, jump: .6, guard: .8 });
   }
   // somebody comes flying: where will they be when my blow is there?
-  above(me, you, out) {
+  above(me, you, out, f) {
     if (!(you.st === 'air' || you.st === 'airhit') || you.y < .3 || this.rnd() > .30 * this.b.wits * (1 + 1.6 * (this.know?.likes('jump') || 0))) return null; const w = {};
-    for (const id of ['chp', 'hk', ...(me.who === 'quibbo' ? ['dsp'] : [])]) { const b = me.M[id].seq[0], n = b.s + 2, y = you.y + you.vy * n - RULE.gravity * n * n / 2, d = Math.abs(you.x + you.vx * n - me.x); if (y > .12 && d < reach(b, you) + (b.go || 0) * .5 && b.y[1] > y + .25 && b.y[0] < y + you.d.tall) w[id] = id === 'dsp' ? 1.5 : 1; }
+    for (const id of ['chp', 'hk', ...(me.who === 'quibbo' ? ['dsp'] : [])]) { const b = me.M[id].seq[0], n = b.s + 2, y = you.y + you.vy * n - f.grav * n * n / 2, d = Math.abs(you.x + you.vx * n - me.x); if (y > .12 && d < reach(b, you) + (b.go || 0) * .5 && b.y[1] > y + .25 && b.y[0] < y + you.d.tall) w[id] = id === 'dsp' ? 1.5 : 1; }
     return Object.keys(w).length ? this.press(me, this.pick(w), out) : null;
   }
   move(out, fwd, d) { const p = this.plan; if (p === 'go') out.x = d > 1.25 ? fwd : 0; else if (p === 'back' || p === 'guard') { out.x = -fwd; if (p === 'guard' && this.mem.low > this.mem.high) out.y = -1; } else if (p === 'dash') { this.tapped = (this.tapped + 1) % 4; out.x = this.tapped % 2 ? fwd : 0; if (d < 1.9) this.plan = null; } }
@@ -109,6 +108,8 @@ export class Brain {
   act(f) {
     this.know?.see(f); const me = f.p[this.i], you = f.p[1 - this.i]; if (f.phase !== 'fight' || f.stop > 0) return { ...NONE, press: [] }; if (f.dark > 0) { this.look(f); return { ...NONE, press: [] }; }
     if (me.st === 'air' && this.airhit) { const d = Math.abs(me.x - you.x); if (me.vy < .03 && d < 2.3) { this.airhit = 0; const id = this.pick({ mp: 1, hp: 1, mk: 1.2, hk: 1.4, lk: .4 }); return { x: 0, y: 0, press: [id] }; } return { ...NONE, press: [] }; }
+    if (f.C.dark && !this.dim) { this.dim = 1; this.b.see += 6; }
+    const wet = f.drops?.find((d) => d.t > 22 && Math.abs(d.x - me.x) < .8); if (wet && ['free', 'dash'].includes(me.st) && this.rnd() < .12 + this.b.wits * .8) { const s = Math.sign(me.x - wet.x) || -me.face, to = Math.abs(me.x + s * .8) > f.wall ? -s : s; return { x: to, y: 0, press: [] }; }
     return this.think(f);
   }
 }

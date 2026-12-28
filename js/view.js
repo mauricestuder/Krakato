@@ -16,8 +16,8 @@ export class View {
   hit(k, dir = 0) { if (this.calm) k *= .25; this.shake = Math.max(this.shake, k); this.kick += dir * k * .07; }
   // f: the fight, A and B: Fighter
   follow(dt, f, A, B, snap) {
-    this.t += dt; const asp = this.cam.aspect, gap = Math.abs(A.x - B.x), high = Math.max(A.y, B.y); let x = (A.x + B.x) / 2, tall = asp < 1.2, flat = [A, B].some((q) => ['fly', 'lie', 'rise', 'ko'].includes(q.st)) ? .9 : 0, h = Math.max(3.35, tall ? Math.min(9.6, (gap + 2.1 + flat) / asp) : (gap + 2.9) / asp, 2.9 + high * .7), y, k = 1 - Math.exp(-dt * 6);
-    if (f.phase === 'ready' && f.round === 1) { const u = ease(f.pt / 130); h = lerp(4.6, h, u); }
+    this.t += dt; const asp = this.cam.aspect, gap = Math.abs(A.x - B.x), high = Math.max(A.y, B.y); let x = (A.x + B.x) / 2, tall = asp < 1.2, flat = [A, B].some((q) => ['fly', 'lie', 'rise', 'ko'].includes(q.st)) ? .9 : 0, h = Math.max(3.35, tall ? Math.min(9.6, (gap + 2.1 + flat) / asp) : (gap + 2.9) / asp, 2.9 + high * (f.C?.grav ? 1.2 : .7)), y, k = 1 - Math.exp(-dt * 6);
+    if (f.phase === 'ready' && f.round === 1) { const u = ease((f.pt - (f.lead || 0)) / 130); h = lerp(4.6, h, u); }
     if (f.phase === 'over') { if (f.ko && f.pt < 70) { const v = f.win === 0 ? B : A; x = lerp(x, v.x, .45); h *= .84; k = 1 - Math.exp(-dt * 4); } else if (f.win >= 0 && f.pt >= 70) { const v = f.win ? B : A; h = tall ? Math.max(2.9, 2.7 / asp) : 2.9; x = v.x - this.side * h * asp; k = 1 - Math.exp(-dt * 2.6); } }
     // a super move begins: closer to whoever does it
     if (f.dark > 0) { x = lerp(x, (f.by ? B : A).x, .6); h *= this.wide > 1 ? 1 : (f.by ? B : A).kind ? .95 : tall ? .84 : .78; k = 1 - Math.exp(-dt * 11); }

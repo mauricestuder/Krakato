@@ -40,7 +40,7 @@ export class Fighter {
   // the pose that belongs to the state of the fight
   think(p, f, o) {
     const P = this.P, w = this.who, st = p.st, S = (n, t) => sample(P, state(w, n), clamp(t)); this.off[0] = this.off[1] = 0; this.want = TURN; this.catch = 0; this.hit = ''; this.loose = ['throw', 'thrown', 'lie', 'ko', 'rise'].includes(st);
-    if (f.phase === 'ready' && f.round === 1 && !this.noShow) { this.to('intro', 4); S('intro', (f.pt - 6) / 100); if (f.pt > 106) this.idle(P); return; }
+    if (f.phase === 'ready' && f.round === 1 && !this.noShow) { this.to('intro', 4); S('intro', (f.pt - f.lead - 6) / 100); if (f.pt - f.lead > 106) this.idle(P); return; }
     if (f.phase === 'over' && f.pt > 70 && (st === 'free' || st === 'dash' || st === 'land')) { if (f.win === p.i) { this.to('win', 14); S('win', (f.pt - 70) / 74); const b = Math.sin(this.t * 2.2); P[CH + 1] += b * 1.4; P[HIP + 1] += b * .005; } else { this.to('dizzy', 16); S('dizzy', 1); P[CH + 1] += Math.sin(this.t * 3) * 3; P[HD + 2] += Math.sin(this.t * 2.3) * 5; } return; }
     if (st === 'attack' || st === 'airhit') {
       const b = blowOf(p), t = p.t < b.s ? p.t / b.s - 1 : p.t < b.s + b.a ? (p.t - b.s) / b.a : 1 + (p.t - b.s - b.a) / Math.max(1, b.r); this.to(p.mv.id + p.seg + '/' + p.n, Math.min(4, b.s * .5)); sample(P, act(w, b.act), clamp(t, -1, 2)); this.want = t > -.7 && t < 1.5 ? SIDE : TURN; this.hit = LIMB[w][b.act]; this.loose = b.grab;

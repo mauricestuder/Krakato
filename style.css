@@ -76,8 +76,8 @@ svg { display: block; overflow: visible; }
 .item.set b { color: var(--orange); }
 .start .need { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin: 0; white-space: nowrap; font-size: calc(var(--u) * 1.6); color: var(--soft); } .start:not(.ready) .item:not(.on) b { opacity: .45; }
 .ask { animation: ask .4s; } @keyframes ask { 25% { translate: -7px 0; } 50% { translate: 7px 0; } 75% { translate: -4px 0; } }
-.foot [data-id=adapt] { position: absolute; left: calc(var(--u) * 11.3); bottom: calc(var(--u) * -.5); display: flex; flex-direction: row-reverse; align-items: center; gap: calc(var(--u) * .7); font-size: calc(var(--u) * 2.3); padding: calc(var(--u) * .5) calc(var(--u) * 1.3); } .foot [data-id=adapt] .box { position: relative; width: calc(var(--u) * 2.7); flex: none; } .foot [data-id=adapt] .dashes { display: none; }
-[data-id=adapt] small { margin-left: calc(var(--u) * 1.2); font: calc(var(--u) * 1.6) var(--pen); color: var(--soft); -webkit-text-stroke: 0; text-shadow: none; }
+.foot :is([data-id=adapt], [data-id=deck], [data-id=mode]) { position: absolute; left: calc(var(--u) * 11.3); bottom: calc(var(--u) * -.5); display: flex; flex-direction: row-reverse; align-items: center; gap: calc(var(--u) * .7); font-size: calc(var(--u) * 2.3); padding: calc(var(--u) * .5) calc(var(--u) * 1.3); } .foot :is([data-id=adapt], [data-id=deck], [data-id=mode]) .box { position: relative; width: calc(var(--u) * 2.7); flex: none; } .foot :is([data-id=adapt], [data-id=deck], [data-id=mode]) .dashes { display: none; }
+:is([data-id=adapt], [data-id=deck], [data-id=mode]) small { margin-left: calc(var(--u) * 1.2); font: calc(var(--u) * 1.6) var(--pen); color: var(--soft); -webkit-text-stroke: 0; text-shadow: none; }
 .result .learned { margin: calc(var(--u) * .8) 0 0; font-size: calc(var(--u) * 1.6); color: var(--orange); }
 
 /* arena and level */
@@ -175,7 +175,7 @@ input[type=range]:focus { outline: none; } input[type=range]:focus-visible { fil
 .result .page { position: relative; padding: calc(var(--u) * 2) calc(var(--u) * 2.4) calc(var(--u) * 2.2); background: var(--paper); } .result .page > .frame { position: absolute; inset: 0; width: 100%; height: 100%; } .result .page > * { position: relative; }
 .result q { display: block; font-size: calc(var(--u) * 2); quotes: '\201C' '\201D'; }
 .result dl { display: flex; gap: calc(var(--u) * 2.6); margin: calc(var(--u) * 1.2) 0; } .result dt { color: var(--soft); font-size: calc(var(--u) * 1.35); } .result dd { margin: 0; font: calc(var(--u) * 2.5) / 1.1 var(--big); }
-.result .list { display: flex; gap: calc(var(--u) * 1); margin-left: calc(var(--u) * -.6); } .result .list .item { font-size: calc(var(--u) * 2.3); padding: calc(var(--u) * .5) calc(var(--u) * 1); } .result .list .dashes { display: none; }
+.result .list { display: flex; gap: calc(var(--u) * .3); margin-left: calc(var(--u) * -.6); } .result .list .item { font-size: calc(var(--u) * 2.3); padding: calc(var(--u) * .5) calc(var(--u) * 1); } .result .list .dashes { display: none; }
 
 /* page change */
 #wipe i { position: absolute; left: -18%; width: 136%; height: 17%; transform: translateX(-104%); } #wipe svg { width: 100%; height: 100%; }
@@ -278,3 +278,22 @@ input[type=range]:focus { outline: none; } input[type=range]:focus-visible { fil
 .keys [data-id^="k:"].on { background: #f6dc9b; border-color: var(--ink); } .keys i { display: none; white-space: nowrap; font-style: normal; color: #b8401f; } .keys .wait i { display: block; } .keys .wait kbd { display: none; }
 .keys .item { grid-column: 2 / 4; justify-self: end; font-size: calc(var(--u) * 2.3); padding: calc(var(--u) * .5) calc(var(--u) * 1.3); }
 kbd.none { color: #b8401f; border-color: #b8401f; border-style: dashed; }
+
+/* the card fight: a card, big before the first round, small under the clock, and all of them on one page */
+.rulecard { position: relative; padding: calc(var(--k) * 1.1) calc(var(--k) * 1.1) calc(var(--k) * 1.5); width: calc(var(--k) * 27); background: #fffaf0; text-align: center; } .rulecard > .frame { position: absolute; inset: 0; width: 100%; height: 100%; } .rulecard > * { position: relative; }
+.rulecard .pic { display: block; aspect-ratio: 4 / 3; overflow: hidden; background: #f3e9d6; } .rulecard .pic canvas { display: block; width: 100%; height: 100%; }
+.rulecard b { display: block; margin-top: calc(var(--k) * 1); font: 400 calc(var(--k) * 3) / 1 var(--big); } .rulecard p { margin-top: calc(var(--k) * .7); font-size: calc(var(--k) * 1.75); line-height: 1.2; min-height: 2.4em; color: var(--soft); text-wrap: balance; }
+.rulecard .tape { position: absolute; top: calc(var(--k) * -1.4); left: 50%; width: calc(var(--k) * 9); margin-left: calc(var(--k) * -4.5); transform: rotate(-2deg); }
+#hud .rulecard.deal { --k: calc(var(--u) * 1.12); position: absolute; left: 50%; top: calc(50% - var(--u) * 16); margin-left: calc(var(--k) * -13.5); transform: translateY(calc(var(--u) * -52)) rotate(-14deg); opacity: 0; transition: transform .42s cubic-bezier(.2, .9, .3, 1.12), opacity .1s; } #hud .rulecard.deal.in { transform: rotate(-1.6deg); opacity: 1; }
+#hud .rulecard canvas { position: static; width: 100%; height: 100%; } #hud .rulecard.deal .pic canvas { clip-path: inset(0 100% 0 0); } #hud .rulecard.deal.in .pic canvas { clip-path: inset(0 -1% 0 0); transition: clip-path .75s .4s cubic-bezier(.4, .1, .4, 1); }
+#hud .rulecard.deal.off { transform: translateY(calc(var(--u) * -14)) scale(.18); opacity: 0; transition: transform .36s cubic-bezier(.5, 0, .7, .4), opacity .12s .26s; }
+#hud .tag { position: absolute; left: 50%; top: calc(var(--u) * 10); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; animation: card .3s cubic-bezier(.2, .9, .3, 1.15) both; } @keyframes tag { from { opacity: 0; } } #hud .tag .pic { width: calc(var(--u) * 6.6); border: calc(var(--u) * .3) solid var(--ink); border-radius: 5px 9px 6px 8px / 8px 5px 9px 6px; overflow: hidden; } #hud .tag canvas { position: static; display: block; width: 100%; height: auto; }
+#hud .tag { animation-name: tag; } #hud .tag b { margin-top: calc(var(--u) * -.35); font: 400 calc(var(--u) * 1.9) / 1 var(--big); color: var(--paper); -webkit-text-stroke: calc(var(--u) * .42) var(--ink); paint-order: stroke fill; white-space: nowrap; }
+#hud .wins.many { top: calc(var(--u) * 4.9); gap: calc(var(--u) * .08); } #hud .wins.many svg { width: calc(var(--u) * 1.82); }
+.deck { --k: calc(var(--u) * .455); display: grid; grid-template-columns: repeat(6, calc(var(--k) * 27)); gap: calc(var(--u) * 1); justify-content: center; margin-top: calc(var(--u) * 1); } .deck .rulecard b { font-size: calc(var(--u) * 1.55); } .deck .rulecard p { font-size: calc(var(--u) * 1.15); min-height: 3.6em; }
+.nowcard { font-size: calc(var(--u) * 1.55); color: var(--soft); } .nowcard b { font: 400 calc(var(--u) * 2) / 1 var(--big); color: var(--orange); margin-right: .4em; }
+#room .ping { left: auto; right: calc(50% - var(--u) * 46); transform: none; } .foot .fixed { pointer-events: none; } .foot .fixed:not(.set) { opacity: .5; }
+.sheet.cards .end { position: absolute; top: calc(var(--u) * 3); right: calc(var(--u) * 4); margin: 0; bottom: auto; } .sheet.cards .keysay { max-width: calc(var(--u) * 70); }
+.sheet.cards h2 { width: max-content; } .nowcard { position: absolute !important; margin: 0; top: calc(var(--u) * 3.4); right: calc(var(--u) * 4); width: calc(var(--u) * 46); text-align: right; line-height: 1.15; } .nowcard + * { margin-top: 0; } .sheet:has(.nowcard) h2 { width: max-content; }
+/* a small stamp: the story is not finished yet */
+.beta { position: absolute; left: calc(100% + var(--u) * 2.2); top: 50%; padding: .16em .5em .12em; border: calc(var(--u) * .22) solid var(--ink); border-radius: 5px 9px 6px 8px / 8px 5px 9px 6px; background: #f3bf38; color: var(--ink); font: 400 calc(var(--u) * 1.35) / 1 var(--big); font-style: normal; -webkit-text-stroke: 0; transform: translateY(-62%) rotate(-7deg); pointer-events: none; }

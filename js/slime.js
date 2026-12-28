@@ -160,7 +160,7 @@ export class Glubbok {
     // ball and puddle: everything sinks into one heap around the hips
     const c = V(p.hips.x, 0, p.hips.z), heap = (v, q) => { v.x = lerp(v.x, c.x + (v.x - c.x) * lerp(1, 1.15, melt), q); return v; };
     const H = at('head', 0, .125, .05), head = V().copy(H); let hr = .232;
-    if (g < 1) { const k = 1 - g, y = lerp(.47, .27, melt), f = lerp(.06, .22, melt); tmp.set(c.x, y, c.z + f); head.lerp(tmp, k); hr = lerp(hr, lerp(.262, .225, melt), k); }
+    if (g < 1) { const k = 1 - g, y = lerp(.47, .27, melt), f = lerp(.06, .22, melt); tmp.set(c.x, y, c.z + f); head.lerp(tmp, k); hr = lerp(hr, lerp(.262, .225, melt), k); } { const K = 1 + ((this.swell || 1) - 1) * g; hr *= K; head.y += .24 * (K - 1); this.headK = K; }
     // trunk
     if (g > .02) {
       const s = g * wob(7, .6), q3 = Math.sin(t * 2.1) * .012, q4 = Math.sin(t * 1.7 + 2) * .012;
@@ -224,7 +224,7 @@ export class Glubbok {
     this.eyes();
   }
   // where the head is now, so the eyes stay on it
-  eyes() { this.o.updateMatrixWorld(true); this.headM.compose(this.head, this.hq, tmp2.setScalar(1)).premultiply(this.o.matrixWorld); this.m.u.headM.value.copy(this.headM).invert(); }
+  eyes() { this.o.updateMatrixWorld(true); this.headM.compose(this.head, this.hq, tmp2.setScalar(this.headK || 1)).premultiply(this.o.matrixWorld); this.m.u.headM.value.copy(this.headM).invert(); }
 }
 
 // only for the big finish: a fist as big as a house, and the arm that holds it. The fist is worked out once and then only gets bigger, the arm is new in every picture
