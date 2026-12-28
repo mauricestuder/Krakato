@@ -277,3 +277,4 @@ input[type=range]:focus { outline: none; } input[type=range]:focus-visible { fil
 .keys button b { font: calc(var(--u) * 1.8) / 1.1 var(--big); } .keys kbd { font-size: calc(var(--u) * 1.9); min-width: calc(var(--u) * 3.4); pointer-events: none; }
 .keys [data-id^="k:"].on { background: #f6dc9b; border-color: var(--ink); } .keys i { display: none; white-space: nowrap; font-style: normal; color: #b8401f; } .keys .wait i { display: block; } .keys .wait kbd { display: none; }
 .keys .item { grid-column: 2 / 4; justify-self: end; font-size: calc(var(--u) * 2.3); padding: calc(var(--u) * .5) calc(var(--u) * 1.3); }
+kbd.none { color: #b8401f; border-color: #b8401f; border-style: dashed; }
