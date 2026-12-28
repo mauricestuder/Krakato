@@ -298,7 +298,7 @@ kbd.none { color: #b8401f; border-color: #b8401f; border-style: dashed; }
 /* a small stamp: the story is not finished yet */
 .beta { position: absolute; left: calc(100% - var(--u) * .7); top: 50%; padding: .16em .5em .12em; border: calc(var(--u) * .22) solid var(--ink); border-radius: 5px 9px 6px 8px / 8px 5px 9px 6px; background: #3f8fd2; color: #fffaf0; transition: left .15s; font: 400 calc(var(--u) * 1.35) / 1 var(--big); font-style: normal; -webkit-text-stroke: 0; transform: translateY(-62%) rotate(-7deg); pointer-events: none; }
 /* the main menu: two of them fight across the whole screen, and a dark veil keeps them behind the text */
-#dim { position: fixed; inset: 0; display: none; pointer-events: none; background: linear-gradient(90deg, rgba(20, 16, 28, .84), rgba(20, 16, 28, .74) 34%, rgba(20, 16, 28, .28) 62%, rgba(20, 16, 28, .18)); }
+#dim { position: fixed; inset: 0; display: none; pointer-events: none; background: linear-gradient(90deg, rgba(20, 16, 28, .8), rgba(20, 16, 28, .66) 20%, rgba(20, 16, 28, .26) 42%, rgba(20, 16, 28, .16) 70%); }
 #dim::after { content: ''; position: absolute; inset: 0; background: #17131f; opacity: 0; transition: opacity .4s; } #dim.shut::after { opacity: 1; } .show #dim { display: block; }
 .show #version { left: calc(env(safe-area-inset-left, 0px) + max(5px, var(--u) * .9)); color: #a9a3b4; }
 .show #title .logo canvas { --l: calc(var(--u) * .26); --m: calc(var(--u) * -.26); filter: drop-shadow(var(--l) 0 0 #fff6df) drop-shadow(var(--m) 0 0 #fff6df) drop-shadow(0 var(--l) 0 #fff6df) drop-shadow(0 var(--m) 0 #fff6df); }
