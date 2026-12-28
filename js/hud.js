@@ -3,7 +3,7 @@ import { INK, brush, rnd, stroke, curve } from './pen.js';
 import { COL, blot, disc, frame, key, medal, power, swash } from './art.js';
 import { WHO, RULE } from './data.js';
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; }, W = 370, H = 90, A = 12, B = 352, clamp = (x) => Math.max(0, Math.min(1, x));
-const SHADE = { quibbo: ['#e9a63f', '#c97a2c', '#f8d284'], glubbok: ['#8bb23a', '#547842', '#cfe07a'], rukko: ['#d6588c', '#96345f', '#f4adc8'], guard: ['#6d92d4', '#3d5a9c', '#b4ccf2'], don: ['#efb63a', '#b9762a', '#ffe89a'] };
+const SHADE = { quibbo: ['#e9a63f', '#c97a2c', '#f8d284'], glubbok: ['#8bb23a', '#547842', '#cfe07a'], rukko: ['#d6588c', '#96345f', '#f4adc8'], quibbo2: ['#8f74d6', '#5d4699', '#cdbcf6'], glubbok2: ['#a77bd8', '#6a4a9c', '#dcc6f6'], rukko2: ['#5aa6d0', '#336f96', '#b5dcf0'], guard: ['#6d92d4', '#3d5a9c', '#b4ccf2'], don: ['#efb63a', '#b9762a', '#ffe89a'] };
 // one painted bar. It starts at the head and gets shorter towards it
 class Bar {
   constructor(cv, who, flip) {
@@ -29,7 +29,7 @@ export class Hud {
   waits(on) { if (on === !!this.slow) return; this.slow?.remove(); this.slow = null; if (on) { const d = this.slow = document.createElement('p'); d.className = 'slow'; d.setAttribute('role', 'status'); d.textContent = 'Waiting for your friend'; this.o.append(d); } }
   start(f, o = {}) {
     this.slow = null;
-    this.f = f; this.train = o.train; this.o.hidden = false; const side = (i) => { const w = f.p[i].who, c = f.p[i].cast, pic = c?.face || w; return `<div class="side ${i ? 'r' : 'l'}"><canvas></canvas><div class="face">${disc(i ? '#c9d6a2' : '#c9d6a2')}${['ok', 'hurt', 'tired', 'win'].map((s) => `<img src="img/${pic}-${s}.webp" class="${s}" alt="">`).join('')}</div><div class="name co" style="color:${c?.color || COL[w]}">${c?.name || WHO[w].name}${o.net && i === o.me ? '<em>You</em>' : ''}</div><div class="power">${power(i + 3)}<b class="co">${i !== (o.me || 0) || o.watch ? '' : key('E')}Super!</b></div><div class="wins"></div></div>`; };
+    this.f = f; this.train = o.train; this.o.hidden = false; const side = (i) => { const w = f.p[i].who, c = f.p[i].cast, pic = c?.face || w; return `<div class="side ${i ? 'r' : 'l'}"><canvas></canvas><div class="face ${c?.two ? 'two-' + w : ''}">${disc(i ? '#c9d6a2' : '#c9d6a2')}${['ok', 'hurt', 'tired', 'win'].map((s) => `<img src="img/${pic}-${s}.webp" class="${s}" alt="">`).join('')}</div><div class="name co" style="color:${c?.color || COL[w]}">${c?.name || WHO[w].name}${o.net && i === o.me ? '<em>You</em>' : ''}</div><div class="power">${power(i + 3)}<b class="co">${i !== (o.me || 0) || o.watch ? '' : key('E')}Super!</b></div><div class="wins"></div></div>`; };
     this.o.innerHTML = side(0) + side(1) + `<div class="clock">${blot()}<b></b></div><div class="combo co l"></div><div class="combo co r"></div><div class="say"></div>`; const q = (s) => [...this.o.querySelectorAll(s)];
     this.bars = q('.side canvas').map((c, i) => new Bar(c, f.p[i].cast?.look || f.p[i].who, !!i)); this.faces = q('.face'); this.wins = q('.wins'); this.power = q('.power'); this.pw = [-1, -1]; this.combos = q('.combo'); this.clock = q('.clock')[0]; this.num = q('.clock b')[0]; this.mood = ['', '']; this.hurt = [0, 0]; this.ct = [0, 0]; this.sec = null; this.words = q('.say')[0]; this.round();
   }

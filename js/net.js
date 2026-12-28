@@ -73,11 +73,11 @@ export class Room {
     if (m.k === 'pong') { const t = performance.now() - m.t; if (t >= 0 && t < 1e4) { this.times.push(t); if (this.times.length > 20) this.times.shift(); if (this.times.length % 4 === 1) this.on.change(); } return; }
     if (m.k === 'full') return this.end('full'); if (m.k === 'bye') return this.end('left');
     if (m.k === 'hi') { if (m.ver !== this.ver) return this.end('old', true); if (!this.here) { this.here = true; this.on.open(); if (!this.me) this.share(); } return; }
-    if (m.k === 'wish' && !this.me && this.here) { if (!(m.v > this.v1 || !this.v1) || m.g !== this.game) return; this.v1 = m.v; const w = FIGHTERS.includes(m.who) ? m.who : null; if (w && w !== this.who[0]) this.who[1] = w; this.ready[1] = !!m.ready && !!this.who[1] && this.who[1] === w; return this.share(); }
+    if (m.k === 'wish' && !this.me && this.here) { if (!(m.v > this.v1 || !this.v1) || m.g !== this.game) return; this.v1 = m.v; const w = FIGHTERS.includes(m.who) ? m.who : null; if (w) this.who[1] = w; this.ready[1] = !!m.ready && !!w; return this.share(); }
     if (m.k === 'room' && this.me) {
       if (!(m.v > this.v) || !Array.isArray(m.who) || !Array.isArray(m.ready)) return; this.v = m.v; const w = (x) => (FIGHTERS.includes(x) ? x : null), new_ = m.game > this.game, mine = [this.who[1], this.ready[1]]; this.who = [w(m.who[0]), w(m.who[1])]; this.place = ['ring', 'temple'].includes(m.place) ? m.place : null; this.ready = [!!m.ready[0], !!m.ready[1]];
       // the other one has not heard the last wish yet: it still counts on this side
-      if (!new_ && m.s < (this.mv || 0) && mine[0] !== this.who[0]) [this.who[1], this.ready[1]] = mine;
+      if (!new_ && m.s < (this.mv || 0)) [this.who[1], this.ready[1]] = mine;
       if (new_ && this.who[0] && this.who[1] && this.place) { this.game = m.game; return this.go(Math.max(2, Math.min(10, m.d | 0))); } this.on.change();
     }
   }
@@ -89,7 +89,7 @@ export class Room {
   go(d) { const g = this.game; this.ready = [false, false]; this.step = new Lockstep(this.me, d, (m) => this.send({ ...m, g })); this.on.go({ who: [...this.who], place: this.place, d }); }
   // what the player on this side wants: { who, place, ready }
   want(o) {
-    const i = this.me; if (o.who && o.who !== this.who[1 - i]) { this.who[i] = o.who; this.ready[i] = false; } if (o.place && !i) this.place = o.place; if ('ready' in o) this.ready[i] = o.ready && !!this.who[i];
+    const i = this.me; if (o.who) { this.who[i] = o.who; this.ready[i] = false; } if (o.place && !i) this.place = o.place; if ('ready' in o) this.ready[i] = o.ready && !!this.who[i];
     if (!i) return this.share(); this.mv = (this.mv || 0) + 1; this.send({ k: 'wish', v: this.mv, g: this.game, who: this.who[1], ready: this.ready[1] }); this.on.change();
   }
   end(why, tell) { if (this.dead) return; this.stop(tell ? { k: 'hi', ver: this.ver } : null); this.on.gone(why); }
