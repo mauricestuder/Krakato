@@ -158,7 +158,7 @@ export class Menus {
   asks(j) { this.wait = j; for (const b of this.root.querySelectorAll('.keys [data-id^="k:"]')) b.classList.toggle('wait', b.dataset.id === 'k:' + j); this.tell(j ? `Press the new key for ${JOBS[j][1]}. Esc: leave it as it is.` : undefined); }
   given(code, e) {
     e?.preventDefault(); this.busy = performance.now(); const j = this.wait; if (code === 'Escape') { sfx.back(); return this.asks(null); } const other = give(j, code, e); if (other === false) { sfx.back(); return this.tell('This key cannot be used. Press another one.'); }
-    sfx.pick(); this.asks(null); this.tell(other ? `${JOBS[j][1]} and ${JOBS[other][1]} have swapped their keys.` : `Done! ${JOBS[j][1]} has a new key.`);
+    sfx.pick(); this.asks(null); this.tell(other ? `Done! ${JOBS[other][1]} has no key now. Give it a new one.` : `Done! ${JOBS[j][1]} has a new key.`);
   }
   // this fighter is in the middle of the story
   goOn(w) { this.sheet(`<h2>${WHO[w].name}</h2><p class="end-text">${where(w)}</p><div class="list row">${item('cont', 'Continue', { seed: 4 })}${item('new', 'Start over', { seed: 7 })}</div><div class="end">${back('Close')}</div>`, [['cont', 'new'], ['back']]); this.root.firstChild.classList.add('small'); }
