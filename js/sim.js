@@ -2,6 +2,10 @@
 // An input: { x: -1 / 0 / 1 (left, right), y: -1 down / 1 up, press: ['lp', ...] }. Holding away from the other one blocks.
 import { RULE as R, WHO, MOVES } from './data.js';
 export const NONE = { x: 0, y: 0, press: [] };
+// the same result in every browser, to the last digit: two players over the internet calculate the same fight. Math.sin and ** may differ a little
+const pow = (x, n) => { let r = 1; while (n-- > 0) r *= x; return r; }, arc = (u) => { const x = (u - .5) * Math.PI, q = x * x; return Math.max(0, 1 - q / 2 * (1 - q / 12 * (1 - q / 30 * (1 - q / 56 * (1 - q / 90))))); };
+// x to the power of 1.6, nearly, without **
+const soft = (x) => x * (.77 * Math.sqrt(x) + .23 * x);
 const fresh = { y: 0, vx: 0, vy: 0, st: 'free', t: 0, mv: null, seg: 0, hitSeg: -1, low: false, block: false, guard: false, stun: 0, safe: 0, firm: 0, combo: 0, taken: 0, juggle: 0, walk: 0, pull: 0, touch: 0, caught: 0 };
 export function fighter(who, i, opt = {}) {
   const hp = Math.round(WHO[who].hp * (opt.hp || 1)); return { i, who, power: opt.power || 0, d: WHO[who], M: MOVES[who], hp, max: hp, pow: WHO[who].pow * (opt.pow || 1), wins: 0, x: 0, face: 1, buf: [], tap: [0, 0, 0], at: 'head', heavy: 1, hitN: 0, ...fresh, stats: { hits: 0, best: 0, blocks: 0, dmg: 0, throws: 0, specials: 0, supers: 0 } };
@@ -67,7 +71,7 @@ const old = (p) => Math.min(6, Math.max(0, (p.same || 0) - 2));
 const fill = (f, p, n) => { p.power = Math.min(1, p.power + n); if (p.power >= 1 && !p.full) { p.full = true; ev(f, 'full', { i: p.i, x: p.x }); } };
 function hurt(f, a, v, b, o = {}) {
   const sup = a.mv?.rank === 5; if (sup && a.base < 0) a.base = v.taken;        // all hits of a super move count as one step of the combo
-  const k = sup ? Math.max(.6, R.scale ** a.base) : Math.max(R.scaleMin, R.scale ** v.taken), counter = !o.throw && (v.st === 'attack' || v.st === 'airhit') && v.t < (blowOf(v) ? blowOf(v).s + blowOf(v).a + blowOf(v).r : 0), dmg = Math.max(1, (b.dmg + (v.y > 0 ? b.air || 0 : 0)) * a.pow * k * (counter ? R.counter : 1) * R.stale ** old(a));
+  const k = sup ? Math.max(.6, pow(R.scale, a.base)) : Math.max(R.scaleMin, pow(R.scale, v.taken)), counter = !o.throw && (v.st === 'attack' || v.st === 'airhit') && v.t < (blowOf(v) ? blowOf(v).s + blowOf(v).a + blowOf(v).r : 0), dmg = Math.max(1, (b.dmg + (v.y > 0 ? b.air || 0 : 0)) * a.pow * k * (counter ? R.counter : 1) * pow(R.stale, old(a)));
   if (!v.taken) v.tugged = 0; if (b.pull && v.tugged) b = { ...b, pull: 0, down: 1, push: .08 }; if (b.pull) v.tugged = 1;        // the tongue pulls only once in a combo
   v.hp = Math.max(f.opt.train ? 1 : 0, v.hp - dmg); v.taken++; a.combo++; a.stats.hits++; a.stats.dmg += dmg; a.stats.best = Math.max(a.stats.best, a.combo); if (!sup) fill(f, a, dmg * R.deal); fill(f, v, dmg * R.take);
   const flat = isFlat(v), low = v.low && grounded(v); v.mv = null; v.block = v.guard = false; v.at = b.at; v.heavy = b.w; v.t = 0; v.hitN++; v.pull = 0; const back = a.face, wall = Math.abs(v.x) > R.wall - .05 && Math.sign(v.x) === back; v.vx = back * b.push; if (wall) a.vx = -back * b.push * .9;
@@ -84,7 +88,7 @@ export const bodyBox = (v) => ({ x0: v.x - v.d.wide, x1: v.x + v.d.wide, y0: v.y
 // soon: the blow is on its way, on: now, done: it has hit already. v: the enemy, who can also be hit when they stand a little behind
 export function blowBox(a, v) {
   const b = blowOf(a); if (!b || b.none) return null; const f = b.run ? Math.min(b.far, b.from + b.run * Math.max(0, a.t - b.s)) : b.far, p = a.x + a.face * (b.run ? Math.max(0, f - b.tail) : v.d.wide - .25), q = a.x + a.face * f;
-  const up = b.drop ? b.drop * Math.max(0, 1 - Math.max(0, a.t - b.s) / 11) ** 1.6 : 0;        // comes from over the head
+  const up = b.drop ? b.drop * soft(Math.max(0, 1 - Math.max(0, a.t - b.s) / 11)) : 0;        // comes from over the head
   return { x0: Math.min(p, q), x1: Math.max(p, q), y0: a.y + b.y[0] + up, y1: a.y + b.y[1] + up, soon: a.t < b.s, on: a.t >= b.s && a.t < b.s + b.a, done: a.hitSeg === a.seg, grab: !!b.grab };
 }
 export const touch = (p, q) => p.x0 <= q.x1 && p.x1 >= q.x0 && p.y0 <= q.y1 && p.y1 >= q.y0;
@@ -116,7 +120,7 @@ function motion(f, p, o) {
     const b = blowOf(p); fr(); if (p.t < (b.safe || 0)) p.safe = 1;
     const from = b.wait || (b.none ? b.s * .7 : b.s * .3), to = b.none ? b.s + b.a : b.s + 1; if (b.go && p.t < to && p.t > from) { const v = b.go / (to - from), d = Math.abs(o.x - p.x); if (d > (b.none ? .75 : 1.0) || Math.sign(o.x - p.x) !== p.face) p.x += p.face * v; else if (b.none && p.t > b.s + 2) p.t = b.s + b.a; }
     if (b.ride && p.t >= b.s && p.t < b.s + b.a) { const d = (o.x - p.x) * p.face, over = Math.abs(o.y - p.y) > 1.1; if (p.touch) p.t = b.s + b.a; else if (d < 0 || d > .9 || over) p.x += p.face * b.ride / b.a; if (Math.abs(p.x) >= R.wall && Math.sign(p.x) === p.face) { p.t = b.s + b.a; ev(f, 'wall', { i: p.i, x: p.x }); } }
-    if (b.hop) { const u = Math.min(1, Math.max(0, (p.t - b.s * .6) / (b.a + b.s * .4 + 9))); p.y = Math.sin(u * Math.PI) * b.hop; if (u >= 1 && !p.fell) { p.fell = 1; ev(f, 'land', { i: p.i, x: p.x, heavy: 1 }); } if (u < 1) p.fell = 0; }
+    if (b.hop) { const u = Math.min(1, Math.max(0, (p.t - b.s * .6) / (b.a + b.s * .4 + 9))); p.y = arc(u) * b.hop; if (u >= 1 && !p.fell) { p.fell = 1; ev(f, 'land', { i: p.i, x: p.x, heavy: 1 }); } if (u < 1) p.fell = 0; }
     if (p.t >= b.s + b.a + b.r) { if (p.seg < p.mv.seq.length - 1) { p.seg++; p.t = 0; p.touch = 0; if (o.st !== 'fly') p.face = Math.sign(o.x - p.x) || p.face; ev(f, 'next', { i: p.i, act: blowOf(p).act, x: p.x }); } else { p.st = 'free'; p.t = 0; p.mv = null; p.low = false; p.y = 0; p.caught = 0; } }
   } else if (p.st === 'hit' || p.st === 'blocked') {
     fr(); if (p.pull && p.st === 'hit') { const want = o.x + o.face * p.pull; p.x += (want - p.x) * .16; }

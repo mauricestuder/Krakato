@@ -5,7 +5,7 @@ import { PLACES, fetchPlace } from './stage.js';
 import { S, foe, others, save } from './state.js';
 import { mixer, mute, muted } from './audio.js'; import { sfx } from './sounds.js';
 import { dev } from './boxes.js';
-import { RUNNER } from './run.js'; import { END, INTRO, way, where } from './story.js';
+import { LONG, clean } from './net.js'; import { RUNNER } from './run.js'; import { END, INTRO, way, where } from './story.js';
 const item = (id, text, o = {}) => `<button class="item ${o.cls || ''}" data-id="${id}">${swash(o.c || COL.yellow, o.seed || 3, { dry: .8 })}${dashes()}${dashes()}<b>${text}</b>${o.box ? box(o.seed) : ''}</button>`;
 // in practice, everywhere else only for developers, see boxes.js
 const boxText = () => (S.boxes ? 'Hide hitboxes' : 'Show hitboxes'), boxItem = (train) => (dev || train ? item('boxes', boxText(), { seed: 10 }) : ''), boxRow = (train) => (dev || train ? [['boxes']] : []);
@@ -27,8 +27,8 @@ export class Menus {
   constructor(root, app) {
     this.o = root; this.app = app; this.rows = []; this.at = [0, 0]; this.stack = []; this.name = ''; this.busy = 0; this.sel = {}; document.documentElement.style.setProperty('--mask', mask);
     root.addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (!b || performance.now() - this.busy < 260) return; this.focus(b, true); this.press(b); });
-    root.addEventListener('pointermove', (e) => { if (!e.movementX && !e.movementY) return; const b = e.target.closest('[data-id]'); if (b) this.focus(b); }); root.addEventListener('focusin', (e) => { const b = e.target.closest('[data-id], [data-vol]'); if (b) this.focus(b, true); });
-    root.addEventListener('input', (e) => { const k = e.target.dataset.vol; if (!k) return; S.opt[k] = e.target.value / 100; e.target.style.setProperty('--v', e.target.value + '%'); save(); mixer(); if (k === 'sfx') sfx.hit(1); else sfx.tick(); });
+    root.addEventListener('pointermove', (e) => { if (!e.movementX && !e.movementY) return; const b = e.target.closest('[data-id]'); this.hover = true; if (b) this.focus(b); this.hover = false; }); root.addEventListener('focusin', (e) => { const b = e.target.closest('[data-id], [data-vol]'); if (b) this.focus(b, true); });
+    root.addEventListener('input', (e) => { if (e.target.matches('.code')) return this.typed(e.target); const k = e.target.dataset.vol; if (!k) return; S.opt[k] = e.target.value / 100; e.target.style.setProperty('--v', e.target.value + '%'); save(); mixer(); if (k === 'sfx') sfx.hit(1); else sfx.tick(); });
     addEventListener('resize', () => this.logo());
   }
   logo() { const c = this.o.querySelector('.logo canvas'); if (c) drawLogo(c, c.clientWidth || 600, 'full'); }
@@ -38,7 +38,7 @@ export class Menus {
   focus(b, own, quiet) {
     // with a finger there is nothing to walk over: the brush stays where it is
     if (this.still) { this.el = b; return; }
-    const y = this.rows.findIndex((r) => r.includes(b)); if (y < 0 || b === this.el) return; this.at = [y, this.rows[y].indexOf(b)]; this.el?.classList.remove('on'); this.el?.previousElementSibling?.classList?.remove?.('on'); this.el = b; b.classList.add('on'); if (b.dataset.vol) b.previousElementSibling.classList.add('on'); this.chosen(b); if (!own) b.focus({ preventScroll: true }); if (!quiet) sfx.move();
+    const y = this.rows.findIndex((r) => r.includes(b)); if (y < 0 || b === this.el || (!own && !quiet && this.el?.value && document.activeElement === this.el && this.el.matches('.code') && performance.now() - this.busy > 260 && this.hover)) return; this.at = [y, this.rows[y].indexOf(b)]; this.el?.classList.remove('on'); this.el?.previousElementSibling?.classList?.remove?.('on'); this.el = b; b.classList.add('on'); if (b.dataset.vol) b.previousElementSibling.classList.add('on'); this.chosen(b); if (!own) b.focus({ preventScroll: true }); if (!quiet) sfx.move();
   }
   home0() { this.app.leave(); this.title(); }
   // moving over a fighter only colours him in. The check mark comes with a click or Enter, and then it stays, whatever the brush does. sel: what has a check mark on this visit
@@ -51,22 +51,27 @@ export class Menus {
   need() { const q = this.sel; return !q.p ? [0, 'Choose an arena'] : !q.f ? [1, 'Choose your enemy'] : q.l == null ? [2, this.train ? 'What should the enemy do?' : 'Choose how strong'] : null; }
   key(code, e) {
     if (performance.now() < (this.calm || 0)) return;
+    // somebody types a code
+    if (e?.target.matches?.('.code') && !['Enter', 'NumpadEnter', 'Escape', 'ArrowUp', 'ArrowDown'].includes(code) && !(['ArrowLeft', 'ArrowRight'].includes(code) && !e.target.value)) return;
     if (!this.root || !this.o.firstChild) return; const go = { ArrowUp: [-1, 0], KeyW: [-1, 0], ArrowDown: [1, 0], KeyS: [1, 0], ArrowLeft: [0, -1], KeyA: [0, -1], ArrowRight: [0, 1], KeyD: [0, 1] }[code];
     if (go) { e?.preventDefault(); const vol = this.el?.dataset.vol; if (go[1] && vol) { this.el.value = +this.el.value + go[1] * 5; this.el.dispatchEvent(new Event('input', { bubbles: true })); return; } let [y, x] = this.at; if (go[0]) { y = (y + go[0] + this.rows.length) % this.rows.length; const old = this.rows[y].find((b) => b.classList.contains('set')); x = old ? this.rows[y].indexOf(old) : Math.min(x, this.rows[y].length - 1); } else x = Math.max(0, Math.min(this.rows[y].length - 1, x + go[1])); this.focus(this.rows[y][x]); return; }
     if (['Enter', 'NumpadEnter', 'Space', 'KeyU', 'KeyJ'].includes(code)) { e?.preventDefault(); if (this.el && !this.el.dataset.vol) { this.busy = performance.now(); this.press(this.el); } return; } if (code === 'Escape' || code === 'Backspace') { e?.preventDefault(); this.back(); }
   }
   // goes to the chosen button of another row
   down(y) { this.focus(this.rows[y].find((q) => q.classList.contains('set')) || this.rows[y][0], false, true); }
-  back() { if (this.stack.length) return this.close(); const f = { select: () => this.title(), place: () => this.select(this.train, false, true), result: () => this.title(), beaten: () => this.home0(), ending: () => this.home0() }[this.name]; if (f) { sfx.back(); this.app.wipe(f); } }
+  back() { if (this.stack.length) return this.close(); const f = { select: () => this.title(), place: () => this.select(this.train, false, true), result: () => this.title(), beaten: () => this.home0(), ending: () => this.home0(), online: () => this.title(), wait: () => this.online(), room: () => this.online(), gone: () => this.online() }[this.name]; if (f) { sfx.back(); this.app.wipe(f); } }
   press(b) {
     const id = b.dataset.id, A = this.app, W = (f) => { sfx.pick(); A.wipe(f); }; if (A.wiping) return; if (id === 'back') return this.back();
     if (id === 'fight') return W(() => this.select(false)); if (id === 'train') return W(() => this.select(true)); if (id === 'story') return W(() => this.select(false, false, false, true)); if (id === 'learn') return W(() => this.select(false, true)); if (id === 'help') { sfx.pick(); return this.help(); } if (id === 'sound') { sfx.pick(); return this.sound(); }
+    if (['online', 'wait', 'room', 'gone'].includes(this.name) || id === 'online') return this.net(id, b, W);
     if (id === 'boxes') { sfx.pick(); return A.boxes(); } if (this.still) return this.tap(id, b); if (id === 'adapt') { S.adapt = !S.adapt; save(); sfx.pick(); return this.marks(); } if (FIGHTERS.includes(id)) { this.sel.who = S.who = id; if (this.sel.f === id) this.sel.f = null; this.marks(); save(); A.shown?.(id); if (this.runs) { if (way(id).on) { sfx.pick(); return this.goOn(id); } A.anew(); sfx.start(); return A.play({ story: true }); } if (this.learn) { sfx.start(); return A.play({ learn: true }); } return W(() => this.place()); }
     const v = id.slice(2), keys = performance.now() - this.busy < 260, next = (y) => { this.marks(); if (keys) this.down(y); };        // with the keyboard the brush goes on to the next row by itself
     if (id.startsWith('p:')) { this.sel.p = S.place = v; sfx.place(v === 'temple'); return next(1); } if (id.startsWith('f:')) { this.sel.f = S.foe = v; sfx.greet(FIGHTERS.indexOf(v)); return next(2); }
     if (id.startsWith('l:')) { this.sel.l = +v; if (this.train) this.how = +v; else S.level = +v; sfx.level(+v); this.marks(); if (keys) this.focus(this.rows[2].at(-1), false, true); return; }
     if (id === 'go') { const n = this.need(); if (n) { sfx.back(); const r = this.rows[n[0]].filter((q) => q !== b); this.focus(r[0], false, true); for (const q of r) { q.classList.remove('ask'); void q.offsetWidth; q.classList.add('ask'); } return; } save(); sfx.start(); return A.play({ train: this.train, how: this.how }); }
     if (id === 'cont') { sfx.start(); return A.play({ story: true }); } if (id === 'new') { A.anew(); sfx.start(); return A.play({ story: true }); }
+    if (A.net && this.name === 'pause') return this.net(id, b, W);
+    if (A.net && this.name === 'result') { if (id === 'again') { sfx.pick(); return A.net.want({ ready: !A.net.ready[A.net.me] }); } if (id === 'other') return W(() => { const n = A.net; if (!n || n.dead) return this.online(); n.want({ ready: false }); A.leave(); this.room(n); }); }
     if (id === 'again') { sfx.start(); return A.again(); } if (id === 'other') return W(() => { A.leave(); this.select(this.train, this.learn, false, this.runs); }); if (id === 'home') return W(() => { A.leave(); this.title(); }); if (id === 'resume') { sfx.back(); return A.resume(); }
   }
   // the pages on a phone: choose an arena, watch two bots
@@ -88,10 +93,47 @@ export class Menus {
     const b = this.root.querySelector('[data-id=halt]'); b.dataset.id = 'again'; b.classList.add('on'); b.querySelector('b').textContent = 'Next fight';
   }
   title() {
+    this.app.offline();
     if (this.app.phone) return this.phone();
     this.app.scene('title'); this.page('title', `<h1 class="logo"><canvas role="img" aria-label="Krakato"></canvas></h1>
-<nav aria-label="Main menu">${item('fight', 'Fight', { cls: 'main', seed: 4 })}${item('story', 'Story', { seed: 5 })}${item('learn', 'Tutorial', { seed: 6 })}${item('train', 'Practice', { seed: 7 })}${item('help', 'How to play', { seed: 9 })}${item('sound', 'Sound', { seed: 12 })}${boxItem()}</nav>
-<p class="note lead"><strong>${WHO[S.who].name}</strong><br>${NOTE[S.who]}</p>`, [['fight'], ['story'], ['learn'], ['train'], ['help'], ['sound'], ...boxRow()]);
+<nav aria-label="Main menu">${item('fight', 'Fight', { cls: 'main', seed: 4 })}${item('story', 'Story', { seed: 5 })}${item('online', 'Online', { seed: 8 })}${item('learn', 'Tutorial', { seed: 6 })}${item('train', 'Practice', { seed: 7 })}${item('help', 'How to play', { seed: 9 })}${item('sound', 'Sound', { seed: 12 })}${boxItem()}</nav>
+<p class="note lead"><strong>${WHO[S.who].name}</strong><br>${NOTE[S.who]}</p>`, [['fight'], ['story'], ['online'], ['learn'], ['train'], ['help'], ['sound'], ...boxRow()]);
+  }
+  // ---- online ----
+  // the buttons of all pages for two
+  net(id, b, W) {
+    const A = this.app, n = A.net; if (id === 'online') return W(() => this.online()); if (id === 'home') return W(() => { A.offline(); A.leave(); this.title(); }); if (id === 'resume') { sfx.back(); return A.resume(); } if (id === 'sound') { sfx.pick(); return this.sound(); }
+    if (id === 'create') return W(() => { A.room(); this.looking('Making a room'); }); if (id === 'code') { if (b.value.length === LONG) return W(() => this.join(b.value)); return b.focus(); } if (id === 'retry') return W(() => (this.last ? this.join(this.last) : this.online()));
+    if (id === 'copy') { const u = this.root.querySelector('.link'); sfx.pick(); const done = (ok) => { if (!b.isConnected) return; b.querySelector('b').textContent = ok ? 'Copied!' : 'Copy link'; if (!ok) getSelection().selectAllChildren(u); setTimeout(() => { if (b.isConnected) b.querySelector('b').textContent = 'Copy link'; }, 1800); }; try { navigator.clipboard.writeText(u.dataset.url).then(() => done(true), () => done(false)); } catch { done(false); } return; }
+    if (this.name !== 'room' || !n) return; const i = n.me;
+    if (id.startsWith('w:')) { const w = id.slice(2); if (n.who[1 - i] === w) return sfx.back(); sfx.greet(FIGHTERS.indexOf(w)); S.who = w; save(); return n.want({ who: w }); } if (id.startsWith('p:')) { if (i) return sfx.back(); sfx.place(id === 'p:temple'); return n.want({ place: id.slice(2) }); }
+    if (id === 'go') { const row = i ? (n.who[i] ? -1 : 0) : !n.place ? 0 : !n.who[i] ? 1 : -1; if (row < 0) { sfx.pick(); return n.want({ ready: !n.ready[i] }); } sfx.back(); const r = this.rows[row]; this.focus(r[0], false, true); for (const q of r) { q.classList.remove('ask'); void q.offsetWidth; q.classList.add('ask'); } }
+  }
+  typed(e) { const v = clean(e.value); if (v !== e.value) e.value = v; if (v.length === LONG && !this.app.wiping) { sfx.pick(); this.app.wipe(() => this.join(v)); } }
+  online() {
+    this.app.offline(); this.app.scene('place'); this.last = ''; this.page('online', `<h2 class="head">Fight a friend</h2><div class="half l">${frame(410, 270, { w: 4.5, seed: 4 })}${tape(2)}<h2>New room</h2><p>You get a code. Send it to a friend, and the fight can begin.</p>${item('create', 'Create a room', { seed: 5 })}</div><div class="half r">${frame(410, 270, { w: 4.5, seed: 5 })}${tape(3)}<h2>Join a friend</h2><p>Type in the code your friend has sent you.</p><input class="code" data-id="code" maxlength="${LONG + 3}" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code of the room" placeholder="_____"></div><p class="safe">You two are connected directly, so only play with people you know.</p><div class="foot">${back()}</div>`, [['create', 'code'], ['back']]);
+  }
+  looking(t) { this.app.scene('place'); this.page('wait', `<h2 class="head">Fight a friend</h2><div class="half one">${frame(560, 270, { w: 4.5, seed: 4 })}${tape(2)}<h2>${t}<i class="dots"></i></h2><p role="status">One moment</p></div><div class="foot">${back('Cancel')}</div>`, [['back']]); }
+  join(code) { this.last = code; this.app.room(code); this.looking('Looking for room ' + code); }
+  // the room is there, the friend not yet
+  waiting(n) { if (this.name !== 'wait') return; if (n.me) return; const url = location.origin + location.pathname + '?room=' + n.code; this.page('wait', `<h2 class="head">Your room</h2><div class="half one">${frame(560, 270, { w: 4.5, seed: 4 })}${tape(2)}<h1 class="big co" aria-label="Code ${[...n.code].join(' ')}">${n.code}</h1><p>Send your friend this code or the link</p><p class="link" data-url="${url}">${url.replace(/^https?:\/\//, '')}</p>${item('copy', 'Copy link', { seed: 6 })}<p class="stay" role="status">Waiting for your friend<i class="dots"></i></p></div><div class="foot">${back('Cancel')}</div>`, [['copy'], ['back']]); }
+  // both are here: everybody takes a fighter, and whoever made the room chooses the arena
+  room(n) {
+    this.train = this.learn = this.runs = false; this.app.scene('place'); const C = (id, i) => `<button class="card ${i ? 'r' : 'l'}" data-id="p:${id}">${frame(410, 270, { w: 4.5, seed: i + 4 })}${tape(i + 2)}${dashes()}<span class="pic"><img src="img/${id}-ink.webp" alt=""><img class="c" src="img/${id}.webp" alt=""></span>${box(i + 3)}<h2>${PLACES[id][0]}</h2><p>${PLACES[id][1]}</p></button>`;
+    this.page('room', `<h2 class="head">${n.me ? 'Your friend chooses the arena' : 'Choose the arena'}</h2><p class="ping"></p>${C('ring', 0)}${C('temple', 1)}<div class="levels foes"><span>You</span>${FIGHTERS.map((w, i) => item('w:' + w, WHO[w].name, { seed: i + 20, box: 1 }).replace('<b>', face(w) + '<b>')).join('')}</div><div class="levels friend"><span>Friend</span><p role="status"></p></div><div class="start">${item('go', 'Ready', { cls: 'go', c: COL.yellow, seed: 5 })}<p class="need" role="status"></p></div><div class="foot">${back('Leave')}</div>`, [...(n.me ? [] : [['p:ring', 'p:temple']]), FIGHTERS.map((w) => 'w:' + w), ['go'], ['back']], n.me ? 'w:' + S.who : 'p:' + S.place); if (n.me) this.root.querySelectorAll('.card').forEach((q) => { q.tabIndex = -1; }); this.roomNews(n);
+  }
+  // something in the room has changed
+  roomNews(n) {
+    if (!n) return; const i = n.me, o = 1 - i;
+    if (this.name === 'result') { const t = this.root.querySelector('.learned'), b = this.root.querySelector('[data-id=again]'); if (!t || !b) return; t.textContent = n.dead ? 'Your friend has left' : n.ready[i] ? 'Waiting for your friend' : n.ready[o] ? 'Your friend is ready for a rematch!' : ''; b.disabled = n.dead; b.classList.toggle('gone', n.dead); return; }
+    if (this.name !== 'room') return; const q = (s) => this.root.querySelector(s), ms = Math.round(n.ping);
+    for (const b of this.root.querySelectorAll('.card, .foes .item')) { const [k, v] = b.dataset.id.split(':'), on = v === (k === 'p' ? n.place : n.who[i]); b.classList.toggle('set', on); b.setAttribute('aria-pressed', on); if (k === 'w') { const t = v === n.who[o]; b.classList.toggle('taken', t); b.setAttribute('aria-disabled', t); } }
+    const w = n.who[o], html = (w ? face(w) : '') + `<b>${w ? WHO[w].name : 'is choosing'}</b>${n.ready[o] ? '<em>Ready!</em>' : ''}`, p = q('.friend p'); if (p.was !== html) { p.innerHTML = html; p.was = html; } q('.ping').textContent = ms ? `Connection: ${ms < 70 ? 'good' : ms < 140 ? 'okay' : 'slow'} (${ms} ms)` : '';
+    const need = !i && !n.place ? 'Choose an arena' : !n.who[i] ? 'Choose your fighter' : n.ready[i] ? 'Waiting for your friend' : ''; q('.need').textContent = need; q('.start').classList.toggle('ready', !need || n.ready[i]); q('[data-id=go]').classList.toggle('set', n.ready[i]);
+  }
+  gone(why) {
+    const [h, t] = { left: ['Your friend has left', 'Make a new room if you want to go on.'], lost: ['Connection lost', 'Nothing has come from your friend for a while.'], none: ['Room not found', 'Is the code right, and does your friend still have the room open?'], full: ['The room is full', 'Only two can be in a room.'], old: ['Different versions', 'Both of you should reload the page with Ctrl + F5, then try again.'], apart: ['The fight fell apart', 'Your two computers no longer saw the same fight. Please start again.'] }[why] || ['No connection', 'Check your internet. In some networks, for example at school, two computers cannot reach each other.'];
+    const again = this.last && ['none', 'net', 'full'].includes(why); this.app.offline(); this.app.scene('place'); this.page('gone', `<h2 class="head">Fight a friend</h2><div class="half one">${frame(560, 270, { w: 4.5, seed: 4 })}${tape(2)}<h2>${h}</h2><p>${t}</p>${item(again ? 'retry' : 'online', again ? 'Try again' : 'OK', { seed: 6 })}</div><div class="foot">${back()}</div>`, [[again ? 'retry' : 'online'], ['back']]); sfx.back();
   }
   // keep: back from the next page, so the check marks are still there
   select(train, learn, keep, runs) {
@@ -118,11 +160,11 @@ export class Menus {
   ending(r) { this.card('ending', { head: 'The belt is back!', color: COL.yellow, text: END[r.who], facts: [['Coins', r.coins], ['Mistakes', r.falls]], buttons: [['other', 'Play as another'], ['home', 'Menu']] }); }
   // how the way through the tower is played
   runList(w) { const [n, t] = RUNNER[w].skill; return `<div class="moves"><h3>On the way</h3><div>${K('A', 'D')}</div><span><b>Run</b></span><div>${K('W')}</div><span><b>Jump</b>Hold it to jump higher. Land on guards to beat them, but not on spikes</span><div>${K('J')}</div><span><b>${n}</b>${t}</span><h3>Good to know</h3><p class="rule">You have three lives. When they are gone, you are back at the last flag, and every flag fills them up. Whoever waits at the exit wants a fight.</p></div>`; }
-  pause(w, train, run) { this.o.innerHTML = ''; this.root = this.o; this.rows = []; this.el = null; this.stack = []; this.name = 'pause'; this.runs = !!run; this.learn = this.learn && !run; this.sheet(`<h2>Pause</h2><div class="cols"><div class="list">${item('resume', 'Continue', { seed: 4 })}${item('again', run === 'run' ? 'Last flag' : 'Start again', { seed: 6 })}${item('other', 'Other fighter', { seed: 8 })}${item('sound', 'Sound', { seed: 10 })}${boxItem(train)}${item('home', 'Main menu', { seed: 12 })}</div>${run === 'run' ? this.runList(w) : moveList(w)}</div>`, [['resume'], ['again'], ['other'], ['sound'], ...boxRow(train), ['home']]); this.root.dataset.pause = 1; }
+  pause(w, train, run, net) { this.o.innerHTML = ''; this.root = this.o; this.rows = []; this.el = null; this.stack = []; this.name = 'pause'; this.runs = !!run; this.learn = this.learn && !run; this.sheet(net ? `<h2>The fight goes on!</h2><div class="cols"><div class="list">${item('resume', 'Back to it', { seed: 4 })}${item('sound', 'Sound', { seed: 10 })}${item('home', 'Leave', { seed: 12 })}</div>${moveList(w)}</div>` : `<h2>Pause</h2><div class="cols"><div class="list">${item('resume', 'Continue', { seed: 4 })}${item('again', run === 'run' ? 'Last flag' : 'Start again', { seed: 6 })}${item('other', 'Other fighter', { seed: 8 })}${item('sound', 'Sound', { seed: 10 })}${boxItem(train)}${item('home', 'Main menu', { seed: 12 })}</div>${run === 'run' ? this.runList(w) : moveList(w)}</div>`, net ? [['resume'], ['sound'], ['home']] : [['resume'], ['again'], ['other'], ['sound'], ...boxRow(train), ['home']]); this.root.dataset.pause = 1; }
   // the tutorial is over
   learned(w) { this.clear(); this.root = this.o; this.name = 'learned'; this.sheet(`<h2>You know it all!</h2><p class="end-text">${WHO[w].name} is ready for a real fight. Start on Easy and block a lot.</p><div class="list row">${item('fight', 'Fight', { seed: 4 })}${item('train', 'Practice', { seed: 7 })}${item('home', 'Menu', { seed: 12 })}</div>`, [['fight', 'train', 'home']]); this.root.dataset.done = 1; this.root.firstChild.classList.add('small'); }
   result(r) {
-    this.train = this.learn = this.runs = false; this.page('result', `<div class="result"><div class="won">${swash('#1a1613', 7, { dry: .35, w: 84 })}<h1 class="co" style="color:${r.won ? COL.yellow : '#cfc4b4'}">${r.won ? 'You win!' : 'You lose'}</h1></div><div class="page">${frame(400, 210, { w: 5, seed: 9 })}${tape(4)}<q>${r.say}</q>${r.learned ? `<p class="learned">${r.learned}</p>` : ''}<dl><div><dt>Longest combo</dt><dd>${r.best}</dd></div><div><dt>Hits</dt><dd>${r.hits}</dd></div><div><dt>Blocked</dt><dd>${r.blocks}</dd></div><div><dt>${LEVEL[r.level]}</dt><dd>${r.score}</dd></div></dl><div class="list">${item('again', 'Rematch', { seed: 4 })}${item('other', 'Other fighter', { seed: 8 })}${item('home', 'Menu', { seed: 12 })}</div></div></div>`, [['again', 'other', 'home']]);
+    this.train = this.learn = this.runs = false; this.page('result', `<div class="result"><div class="won">${swash('#1a1613', 7, { dry: .35, w: 84 })}<h1 class="co" style="color:${r.won ? COL.yellow : '#cfc4b4'}">${r.won ? 'You win!' : 'You lose'}</h1></div><div class="page">${frame(400, 210, { w: 5, seed: 9 })}${tape(4)}<q>${r.say}</q>${r.learned || r.net ? `<p class="learned" role="status">${r.learned || ''}</p>` : ''}<dl><div><dt>Longest combo</dt><dd>${r.best}</dd></div><div><dt>Hits</dt><dd>${r.hits}</dd></div><div><dt>Blocked</dt><dd>${r.blocks}</dd></div><div><dt>${r.net ? 'Online' : LEVEL[r.level]}</dt><dd>${r.score}</dd></div></dl><div class="list">${item('again', 'Rematch', { seed: 4 })}${item('other', 'Other fighter', { seed: 8 })}${item('home', 'Menu', { seed: 12 })}</div></div></div>`, [['again', 'other', 'home']]); if (r.net) this.roomNews(r.net);
   }
   clear() { this.o.innerHTML = ''; this.root = null; this.rows = []; this.stack = []; this.el = null; this.name = ''; }
 }
