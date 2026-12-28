@@ -2,6 +2,8 @@
 import { INK, PAPER, brush, curve, path, Pen, rnd, stroke } from './pen.js';
 import { logo } from './logo.js';
 export const COL = { orange: '#d9602f', yellow: '#f2bf4b', quibbo: '#e9a63f', glubbok: '#8bb23a', rukko: '#d6588c', plum: '#8f7aa3', cream: '#fff6df', sand: '#e4d6bb' };
+// the second one of the same fighter: how far the colours turn (degrees, also in style.css), and the colour of the name
+export const TWO = { quibbo: [280, '#a98be8'], glubbok: [200, '#b98be6'], rukko: [170, '#6db8e0'] };
 export const svg = (w, h, inner, o = '') => `<svg viewBox="0 0 ${w} ${h}" ${o} aria-hidden="true" focusable="false">${inner}</svg>`;
 const P = (d, c = INK, o = '') => `<path d="${d}" fill="${c}" ${o}/>`;
 export const line = (p, w, o = {}) => stroke(curve(p, false, 5), w, o);

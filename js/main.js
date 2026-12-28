@@ -13,7 +13,7 @@ import { NONE, THROW, blowOf, newFight, newRound, step, winner } from './sim.js'
 import { Brain, Dummy } from './ai.js';
 import { Hud } from './hud.js';
 import { DUMMY, Menus } from './menus.js';
-import { COL, bands, drawLogo, key, paper, swash } from './art.js';
+import { COL, TWO, bands, drawLogo, key, paper, swash } from './art.js';
 import { initInput, keepHeld, letGo, read, readRun } from './input.js';
 import { audioSleep, cheer, clap, initAudio, ooh, side, song } from './audio.js'; import { sfx } from './sounds.js';
 import { S, foe, save } from './state.js';
@@ -34,7 +34,7 @@ ui.innerHTML = `<div class="load"><canvas></canvas><div class="bar">${swash('#e4
 { const c = ui.querySelector('canvas'); c.style.width = 'calc(var(--u) * 46)'; drawLogo(c, U() * 46, 'ink'); }
 const bar = (p) => ui.querySelector('.load')?.style.setProperty('--p', p);
 async function load(url) { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); const all = +r.headers.get('content-length') || 4.7e6, R = r.body.getReader(), a = []; let n = 0; for (;;) { const { done, value } = await R.read(); if (done) break; a.push(value); n += value.length; bar(clamp(n / all) * .9); } return URL.createObjectURL(new Blob(a)); }
-let view, F, fx, menu, fight, track, runs, don; const rhud = new RunHud($('#hud')); const stages = {}, hud = new Hud($('#hud')), boxes = new Boxes($('#game'));
+let view, F, fx, menu, fight, track, runs, don, model; const twins = {}; const rhud = new RunHud($('#hud')); const stages = {}, hud = new Hud($('#hud')), boxes = new Boxes($('#game'));
 
 // the colour behind a fighter in the menus, and which two are on the first page. Every visit shows another pair
 const TINT = ['#efd3a2', '#d5dfb0', '#ecc3cf'], PAIRS = [[0, 2], [2, 1], [0, 1], [2, 0], [1, 2], [1, 0]], HERO = 24; let turn = Math.floor(Math.random() * 2);
@@ -79,7 +79,7 @@ const app = {
   // the story from the beginning again
   anew() { anew(); },
   boxes() { S.boxes = !S.boxes; save(); menus.boxes(); },
-  leave() { if (G.run) { runs.end(); G.run = null; rhud.o.innerHTML = ''; rhud.o.hidden = true; fight.add(fx.o); fx.clear(); } $('#hud').classList.remove('alarm'); for (const q of F) dress(q); if (don) don.o.visible = false; G.fin?.end(); G.fin = null; $('#hud').classList.remove('film'); root.classList.remove('watching'); awake(false); if (G.f) { hud.end(); fx.clear(); G.f = null; G.lesson = null; for (const q of G.F) q.foe = null; } G.paused = false; view.side = 0; world.duo.value = 0; for (const k in stages) stages[k].o.visible = false; document.body.classList.remove('fighting'); },
+  leave() { if (G.run) { runs.end(); G.run = null; rhud.o.innerHTML = ''; rhud.o.hidden = true; fight.add(fx.o); fx.clear(); } $('#hud').classList.remove('alarm'); for (const q of F) dress(q); if (don) don.o.visible = false; for (const w in twins) twins[w].o.visible = false; G.fin?.end(); G.fin = null; $('#hud').classList.remove('film'); root.classList.remove('watching'); awake(false); if (G.f) { hud.end(); fx.clear(); G.f = null; G.lesson = null; for (const q of G.F) q.foe = null; } G.paused = false; view.side = 0; world.duo.value = 0; for (const k in stages) stages[k].o.visible = false; document.body.classList.remove('fighting'); },
 };
 const menus = new Menus(ui, app);
 // a brush that comes from outside waits until the one that is moving has finished
@@ -91,11 +91,15 @@ function lost(why) { if (G.o.net && G.f && (G.state === 'result' || winner(G.f) 
 const TONE = { ring: '#ffffff', temple: '#fff3ea', street: '#e2e4fa', sewer: '#e4f2dc', kitchen: '#fffaf0', casino: '#ffeede', laser: '#def0f4', vault: '#f2f4f6', roof: '#e2e0fa' };
 // the figure of an enemy in the story, in the right clothes
 const body = (q) => { if (q.look === 'don') { don ||= new Fighter('rukko', new Golem(true), fight); don.o.visible = true; return don; } const f = F[FIGHTERS.indexOf(q.who)]; dress(f, q.look); return f; };
+// two of the same: the name alone would not say who it was
+const victor = (i) => (!G.F?.[1].two ? called(G.f.p[i]) + ' wins' : i === (G.net ? G.net.me : 0) ? 'You win' : G.net ? 'Your friend wins' : 'You lose');
+// both have taken the same fighter: the second one has a body of its own, in other colours
+const twin = (w) => { if (!twins[w]) { const q = twins[w] = new Fighter(w, w === 'quibbo' ? new Quibbo(model) : w === 'glubbok' ? new Glubbok() : new Golem(), fight); q.want1 = 1; q.two = true; q.fig.m.u.dye.value = -TWO[w][0]; } return twins[w]; };
 const called = (p) => p.cast?.name || WHO[p.who].name, inked = (p) => p.cast?.color || COL[p.who];
 // ---- the fight ----
 async function begin() {
   app.leave(); menus.clear(); $('#hud').classList.toggle('boss', !!G.o.story); if (G.state !== 'fight') G.state = 'wait'; for (const q of F) q.o.visible = false; root.classList.toggle('watching', !!G.o.watch); view.size(); const N = G.net = G.o.net || null; if (N) G.o.wait = 0; const pl = G.place = G.o.story || N ? G.o.place : S.place, st = stages[pl] || (stages[pl] = await PLACES[pl][2](fight)); for (const k in stages) stages[k].o.visible = k === pl; G.stage = st; world.tint.value.set(TONE[pl]);
-  const o = G.o, foe1 = o.story && o.foe; if (o.learn) o.train = true; const [me, you] = N ? o.who : o.watch ? PAIRS[turn++ % PAIRS.length].map((i) => FIGHTERS[i]) : [S.who, o.learn ? { quibbo: 'glubbok', glubbok: 'quibbo', rukko: 'quibbo' }[S.who] : foe1 ? foe1.who : o.foe || foe()]; G.f = newFight(me, you, { train: !!o.train, b: foe1 && { hp: foe1.hp, pow: foe1.pow } }); G.F = [me, you].map((w) => F[FIGHTERS.indexOf(w)]); if (foe1) { G.F[1] = body(foe1); G.f.p[1].cast = foe1.name && foe1; dress(G.F[0], '', pl === 'roof'); st.at(o.x); st.take(false); if (ROOM[pl].alarm) $('#hud').classList.add('alarm'); } G.F.forEach((q, i) => { fight.add(q.o); q.o.visible = true; q.reset(); q.clip = null; q.fig.dry = false; q.fig.m.u.paint.value = 1; q.face = i ? -1 : 1; q.foe = G.F[1 - i]; });
+  const o = G.o, foe1 = o.story && o.foe; if (o.learn) o.train = true; const [me, you] = N ? o.who : o.watch ? PAIRS[turn++ % PAIRS.length].map((i) => FIGHTERS[i]) : [S.who, o.learn ? { quibbo: 'glubbok', glubbok: 'quibbo', rukko: 'quibbo' }[S.who] : foe1 ? foe1.who : o.foe || foe()]; G.f = newFight(me, you, { train: !!o.train, b: foe1 && { hp: foe1.hp, pow: foe1.pow } }); G.F = [me, you].map((w, i) => (i && w === me ? twin(w) : F[FIGHTERS.indexOf(w)])); if (me === you) G.f.p[1].cast = { two: true, color: TWO[you][1], look: you + '2' }; if (foe1) { G.F[1] = body(foe1); G.f.p[1].cast = foe1.name && foe1; dress(G.F[0], '', pl === 'roof'); st.at(o.x); st.take(false); if (ROOM[pl].alarm) $('#hud').classList.add('alarm'); } G.F.forEach((q, i) => { fight.add(q.o); q.o.visible = true; q.reset(); q.clip = null; q.fig.dry = false; q.fig.m.u.paint.value = 1; q.face = i ? -1 : 1; q.foe = G.F[1 - i]; });
   backEl.innerHTML = ''; const lv = o.watch ? 1.9 : foe1 ? foe1.level : S.level; if (foe1) for (const p of G.f.p) p.wins = RULE.wins - 1; G.bot = o.watch ? new Brain(0, lv) : null; G.lesson = o.learn ? new Lesson(G.f, taught) : null; view.wide = o.learn ? 1.24 : 1; G.brain = N ? null : G.lesson || (o.train ? new Dummy(1, DUMMY[o.how || 0]) : new Brain(1, lv, Math.random, { know: G.know = S.adapt && !o.watch && !foe1 ? new Learner(1, S.know[me] ||= fresh()) : null })); if (N) G.know = null; G.acc = G.hold = G.slow = 0; G.ended = false; G.wallT = [0, 0]; view.scene = fight; view.r.setClearColor(foe1 ? AIR[pl] : '#6f6780', 1); view.side = 0; G.state = 'fight'; hud.start(G.f, { train: o.train, watch: o.watch, me: N ? N.me : 0, net: !!N }); hud.tip(!o.watch && !o.learn && (o.train || S.played < 3), o.train); if (o.watch) { menus.watch(); awake(true); } letGo(); song(foe1 ? (pl === 'roof' ? 'chase' : 'brawl') : pl); document.body.classList.add('fighting'); if (o.train) { G.f.pt = 168; G.f.phase = 'ready'; }
   for (let i = 0; i < 2; i++) one(); for (const q of G.F) { q.x = q.x1; q.y = q.y1; } view.follow(1, G.f, G.F[0], G.F[1], true); draw(0); draw(0);
 }
@@ -134,14 +138,14 @@ function happen(e) {
     case 'go': if (!f.opt.train) { hud.shout('Fight!', { ms: 520, ink: COL.yellow }); sfx.fight(); pl === 'ring' ? sfx.bell(1) : pl === 'temple' && sfx.gong(); cheer(.6); if (G.stage) G.stage.cheer = .6; } setTimeout(() => !f.opt.train && hud.tipOff(), 9000); break;
     case 'move': if (e.rank === 4) { side(f.p[e.i].x / RULE.wall); const k = sl(e.i); if (e.id === 'sp') { [() => sfx.effort(2, 0), sfx.arm, () => { sfx.tear(stone); fx.tear(e.x ?? f.p[e.i].x, f.p[e.i].face); }][k](); } else [sfx.hop, sfx.puddle, sfx.curl][k](); } break;
     case 'full': sfx.full(); hud.full(e.i); break;
-    case 'super': { const s = sl(e.i); sfx.super(s); fx.begin(e.x, 1.05, s, f.dark / 60 + .1); hud.shout(e.name, { ms: 760, two: 1, ink: COL[f.p[e.i].who], low: 1, w: 58 }); view.hit(.4); cheer(.5); G.stage.cheer = Math.max(G.stage.cheer, .5); break; }
+    case 'super': { const s = sl(e.i); sfx.super(s); fx.begin(e.x, 1.05, s, f.dark / 60 + .1, q[e.i].two); hud.shout(e.name, { ms: 760, two: 1, ink: inked(f.p[e.i]), low: 1, w: 58 }); view.hit(.4); cheer(.5); G.stage.cheer = Math.max(G.stage.cheer, .5); break; }
     case 'next': if (e.act === 'geyser') { sfx.geyser(); fx.dust(e.x, 1.1); } break;
     case 'jump': sfx.jump(sl(e.i)); fx.dust(e.x, .7); break;
     case 'dash': sfx.dash(sl(e.i), stone); fx.dust(e.x, .8, -e.dir); break;
     case 'land': sfx.land(sl(e.i), stone); if (e.heavy) sfx.fall(sl(e.i), stone); fx.dust(e.x, e.heavy ? 1.2 : .8); if (e.heavy) view.hit(.3); break;
-    case 'hit': { const v = 1 - e.i, dir = f.p[e.i].face; fx.hit(e, dir, sl(v)); q[v].flash = [0, .35, .5, .7][e.w]; if (sl(v) === 1) q[v].fig.jolt = [0, .6, .85, 1.15][e.w]; view.hit([0, .35, .8, 1.5][e.w] + (e.ko ? 1 : 0), dir); e.act === 'throw' ? sfx.slam(sl(v), stone) : sfx.hit(e.w, sl(v), e.act.at(-1) === 'k' || /^(dsp|su[12356])$/.test(e.act) && !sl(e.i)); if (e.pull) sfx.snap(); if (sl(e.i) === 2 && e.act === 'sp') { sfx.smash(); fx.shatter(e.x, e.y, dir); } if (e.counter) sfx.counter(); if (e.combo > 1) sfx.combo(e.combo); if (e.w > 2) sfx.rip(); if (!e.ko && (e.w > 1 || Math.random() < .5)) sfx.hurt(e.w, sl(v)); if (!e.ko && (e.act === 'throw' || e.counter && e.w > 1)) ooh(1); if (e.combo === 3) clap(.7); hud.hit(e); const c = e.ko ? 1 : e.w > 2 ? .55 : e.combo > 3 ? .5 : 0; if (c) { cheer(c); G.stage.cheer = Math.max(G.stage.cheer, c); } if (pl === 'temple' && e.w > 2 && G.stage.bell) G.stage.bell(.5); break; }
+    case 'hit': { const v = 1 - e.i, dir = f.p[e.i].face; fx.hit(e, dir, sl(v), q[v].two); q[v].flash = [0, .35, .5, .7][e.w]; if (sl(v) === 1) q[v].fig.jolt = [0, .6, .85, 1.15][e.w]; view.hit([0, .35, .8, 1.5][e.w] + (e.ko ? 1 : 0), dir); e.act === 'throw' ? sfx.slam(sl(v), stone) : sfx.hit(e.w, sl(v), e.act.at(-1) === 'k' || /^(dsp|su[12356])$/.test(e.act) && !sl(e.i)); if (e.pull) sfx.snap(); if (sl(e.i) === 2 && e.act === 'sp') { sfx.smash(); fx.shatter(e.x, e.y, dir, e.i); } if (e.counter) sfx.counter(); if (e.combo > 1) sfx.combo(e.combo); if (e.w > 2) sfx.rip(); if (!e.ko && (e.w > 1 || Math.random() < .5)) sfx.hurt(e.w, sl(v)); if (!e.ko && (e.act === 'throw' || e.counter && e.w > 1)) ooh(1); if (e.combo === 3) clap(.7); hud.hit(e); const c = e.ko ? 1 : e.w > 2 ? .55 : e.combo > 3 ? .5 : 0; if (c) { cheer(c); G.stage.cheer = Math.max(G.stage.cheer, c); } if (pl === 'temple' && e.w > 2 && G.stage.bell) G.stage.bell(.5); break; }
     case 'wall': sfx.bump(stone); view.hit(1); fx.dust(e.x, 1.4); fx.shatter(e.x, .7, -f.p[e.i].face); break;
-    case 'block': if (sl(1 - e.i) === 2 && f.p[1 - e.i].mv?.id === 'sp') { sfx.smash(.7); fx.shatter(e.x, e.y, f.p[1 - e.i].face); } fx.block(e, f.p[1 - e.i].face); sfx.block(e.w, sl(e.i)); view.hit(.18 * e.w, f.p[1 - e.i].face); break;
+    case 'block': if (sl(1 - e.i) === 2 && f.p[1 - e.i].mv?.id === 'sp') { sfx.smash(.7); fx.shatter(e.x, e.y, f.p[1 - e.i].face, 1 - e.i); } fx.block(e, f.p[1 - e.i].face); sfx.block(e.w, sl(e.i)); view.hit(.18 * e.w, f.p[1 - e.i].face); break;
     case 'grab': sfx.grab(sl(1 - e.i)); break;
     case 'tech': sfx.tech(); fx.block({ x: e.x, y: e.y, w: 2 }, 1); break;
     case 'fall': sfx.fall(sl(e.i), stone); fx.dust(e.x, 1.3); view.hit(.7); break;
@@ -153,7 +157,7 @@ const noticed = (f) => { const t = G.know?.tell(f.p[0].who); return t ? `${WHO[f
 // the big finish: a film after the match, always. Enter, the button or a tap skips it
 function film(f) {
   const w = winner(f), [W, L] = [G.F[w], G.F[1 - w]], h = $('#hud'), say = hud.words; G.hold = G.slow = G.acc = 0; world.duo.value = 0; say.innerHTML = ''; h.classList.add('film'); h.insertAdjacentHTML('beforeend', `<button class="skip" data-skip tabindex="-1">${phone ? '<b>Skip</b>' : key('Enter', 1) + ' Skip'}</button>`); if (G.net && G.paused) app.resume(); letGo();
-  W.foe = L.foe = null; G.fin = new Finish(W, L, { fx, view, stage: G.stage, place: G.place, words: () => { if (f.perfect) sfx.perfect(); hud.shout(f.perfect ? 'Perfect!' : called(f.p[w]) + ' wins', { two: 1, ms: 1500, ink: inked(f.p[w]), w: 80, low: 1 }); } });
+  W.foe = L.foe = null; G.fin = new Finish(W, L, { fx, view, stage: G.stage, place: G.place, words: () => { if (f.perfect) sfx.perfect(); hud.shout(f.perfect ? 'Perfect!' : victor(w), { two: 1, ms: 1500, ink: inked(f.p[w]), w: 80, low: 1 }); } });
 }
 function filmFrame(dt) {
   const f = G.f, n = G.fin; if (G.paused) { view.draw(); return; } if (n.update(dt)) return filmed(); G.stage.update(dt * (n.stop > 0 ? 0 : 1), f); view.draw();
@@ -163,7 +167,7 @@ function filmed() { const f = G.f, n = G.fin, w = winner(f), p = f.p[w], l = f.p
 // a round is over: say who has won, then the next round or the last page
 function over(f) {
   if (f.pt >= 64 && winner(f) >= 0 && !G.fin) return film(f);
-  if (f.pt === 82) { if (f.perfect) sfx.perfect(); hud.shout(f.win < 0 ? 'Draw' : f.perfect ? 'Perfect!' : called(f.p[f.win]) + ' wins', { two: 1, ms: 1500, ink: f.win < 0 ? COL.cream : inked(f.p[f.win]), w: 80 }); if (f.win >= 0) { sfx.greet(FIGHTERS.indexOf(f.p[f.win].who), .4); } hud.wins.length && f.win >= 0 && hud.round2?.(); }
+  if (f.pt === 82) { if (f.perfect) sfx.perfect(); hud.shout(f.win < 0 ? 'Draw' : f.perfect ? 'Perfect!' : victor(f.win), { two: 1, ms: 1500, ink: f.win < 0 ? COL.cream : inked(f.p[f.win]), w: 80 }); if (f.win >= 0) { sfx.greet(FIGHTERS.indexOf(f.p[f.win].who), .4); } hud.wins.length && f.win >= 0 && hud.round2?.(); }
   if (f.pt < 205) return; const w = winner(f); G.ended = true;
   if (w < 0) { app.wipe(() => { if (G.f !== f) return; newRound(f); G.F.forEach((q, i) => { q.reset(); q.face = i ? -1 : 1; }); fx.clear(); hud.round(); hud.tipOff(); G.ended = false; G.slow = 0; one(); view.follow(1, f, G.F[0], G.F[1], true); }); return; }
   if (G.o.story) return after(f, w);
@@ -259,7 +263,7 @@ for (const k of ['pointerdown', 'click']) addEventListener(k, initAudio); docume
 (async () => {
   try {
     wipeEl.innerHTML = bands() + '<p>Drawing the arena</p>'; const [url] = await Promise.all([load('models/quibbo.bin'), ...['Krakato', 'Mansalva'].map((n) => document.fonts.load(`20px ${n}`)), ...FIGHTERS.flatMap((w) => ['ok', 'hurt', 'tired', 'win'].map((s) => `${w}-${s}`)).concat('ring', 'ring-ink', 'temple', 'temple-ink').map((n) => { const i = new Image(); i.src = `img/${n}.webp`; return i.decode().catch(() => {}); })]);
-    view = new View($('#game')); fight = view.scene; menu = new THREE.Scene(); track = new THREE.Scene(); runs = new RunView(track); F = [new Fighter('quibbo', new Quibbo(await readFigure(url)), menu), new Fighter('glubbok', new Glubbok(), menu), new Fighter('rukko', new Golem(), menu)]; fx = new FX(fight); URL.revokeObjectURL(url); bar(1); for (const q of F) q.want1 = 1; await sleep(200);
+    view = new View($('#game')); fight = view.scene; menu = new THREE.Scene(); track = new THREE.Scene(); runs = new RunView(track); F = [new Fighter('quibbo', new Quibbo(model = await readFigure(url)), menu), new Fighter('glubbok', new Glubbok(), menu), new Fighter('rukko', new Golem(), menu)]; fx = new FX(fight); URL.revokeObjectURL(url); bar(1); for (const q of F) q.want1 = 1; await sleep(200);
     G.F = F; requestAnimationFrame(frame); { // a link to the room of a friend
       const code = clean(new URLSearchParams(location.search).get('room')); if (code) history.replaceState(null, '', location.pathname); app.wipe(() => { if (code.length === LONG && !phone) menus.join(code); else menus.title(); }); }
   } catch (e) { console.error(e); ui.innerHTML = `<div class="load"><h2 class="big">Krakato could not start</h2><p>Your browser needs WebGL 2. Try a new version of Chrome, Edge or Firefox.</p></div>`; }

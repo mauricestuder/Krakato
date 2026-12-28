@@ -5,7 +5,7 @@ const rnd = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647, B = ['lp',
 { let ok = true; for (let n = 0; n < 9 * 256; n++) if (pack(unpack(n)) !== n) ok = false; say(ok, 'keys survive the way'); }
 // way: how long a packet needs in ms, wild: how much that changes, off: how much later the second one starts, slow: how fast the clock of the second one runs
 function match(seed, { way, wild, delay, off = 0, slow = 1 }) {
-  const R = rnd(seed), who = [FIGHTERS[seed % 3], FIGHTERS[(seed + 1 + (seed >> 2) % 2) % 3]], air = []; let now = 0, stalls = 0, most = 0;
+  const R = rnd(seed), who = [FIGHTERS[seed % 3], FIGHTERS[(seed + (seed >> 2) % 3) % 3]], air = []; let now = 0, stalls = 0, most = 0;
   const P = [0, 1].map((i) => { const K = rnd(seed * 31 + i + 5), L = new Lockstep(i, delay, (m) => air.push({ to: 1 - i, at: now + way + (R() < .1 ? wild * 3 : R() * wild), m: JSON.parse(JSON.stringify(m)) }), () => now); let x = 0, y = 0; return { L, f: newFight(...who), acc: 0, prints: [], hits: [], read: () => { if (K() < .06) x = Math.floor(K() * 3) - 1; if (K() < .06) y = K() < .7 ? 0 : K() < .5 ? -1 : 1; return { x, y, press: K() < .09 ? [B[Math.floor(K() * 8)]] : [] }; } }; });
   for (; now < 400000; now += 4) {
     for (let i = air.length - 1; i >= 0; i--) if (air[i].at <= now) P[air[i].to].L.hear(air.splice(i, 1)[0].m);

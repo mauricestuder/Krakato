@@ -134,7 +134,7 @@ export class Golem {
   }
   // the stone in his hands. k: how big, more: bigger than usual
   lift(k, more) {
-    if (k < .02) { if (this.rock) this.rock.o.visible = false; return; } const r = this.rig, R = this.rock ||= new Rock(this.o), z = k * (1 + more), o = R.o; o.visible = true;
+    if (k < .02) { if (this.rock) this.rock.o.visible = false; return; } const r = this.rig, R = this.rock ||= new Rock(this.o), z = k * (1 + more), o = R.o; o.visible = true; R.m.u.dye.value = Math.min(0, this.m.u.dye.value);
     o.position.copy(r.p.handL).add(r.p.handR).multiplyScalar(.5); q0.copy(o.position).sub(r.p.chest).normalize(); o.position.addScaledVector(q0, .14 + ROCK * .62 * z).multiplyScalar(r.k); o.position.y = Math.max(ROCK * z * .5, o.position.y); o.scale.setScalar(z); o.rotation.set(.5, .4, .2);
   }
   // rolled up: 0 he stands, 1 he is a ball. It turns as far as it goes over the floor
