@@ -1,6 +1,7 @@
 // The golem Rukko: round boulders that hang on a skeleton (rig.js), as in art-src/rukko.webp. Every stone belongs to one bone, so nothing bends.
 // For his roll all of them slip into one big ball. Around his waist is the rope of the temple he guarded.
 import * as THREE from 'three';
+import { order } from './order.js';
 import { Rig } from './rig.js';
 import { AT } from './pose.js';
 import { figureMats, hex, Streaks, INK } from './ink.js';
@@ -53,7 +54,7 @@ export function shape(names, lo, hi, make, extra) {
   const body = (b) => (/^(hips|spine|chest|clav.)$/.test(b) ? 'body' : b), v = V();
   for (const a of all) for (const b of all) if (a !== b && body(a.bone) === body(b.bone) && a.C.distanceTo(b.C) < a.R + b.R) for (let i = a.from; i < a.from + a.n; i++) { v.fromArray(fill.p, i * 3); if (v.distanceTo(b.C) > b.R + .06) continue; let m = 9, q; for (const x of b.few) { const l = v.distanceToSquared(x.p); if (l < m) { m = l; q = x; } } fill.a[i * 4 + 2] = Math.min(fill.a[i * 4 + 2], v.sub(q.p).dot(q.n)); }
   extra?.(fill, hull); const size = hi.clone().sub(lo);
-  const geo = (d) => { const g = new THREE.BufferGeometry(), n = d.b.length, p = new Float32Array(n * 3), bi = new Float32Array(n * 4), bw = new Float32Array(n * 4); for (let i = 0; i < n; i++) { p[i * 3] = (d.p[i * 3] - lo.x) / size.x; p[i * 3 + 1] = (d.p[i * 3 + 1] - lo.y) / size.y; p[i * 3 + 2] = (d.p[i * 3 + 2] - lo.z) / size.z; bi[i * 4] = d.b[i]; bw[i * 4] = 1; } for (const [k, x, m] of [['position', p, 3], ['normal', new Float32Array(d.n), 3], ['a', new Float32Array(d.a), 4], ['bi', bi, 4], ['bw', bw, 4]]) g.setAttribute(k, new THREE.BufferAttribute(x, m)); g.setIndex(d.ix); return g; };
+  const geo = (d) => { const g = new THREE.BufferGeometry(), n = d.b.length, p = new Float32Array(n * 3), bi = new Float32Array(n * 4), bw = new Float32Array(n * 4); for (let i = 0; i < n; i++) { p[i * 3] = (d.p[i * 3] - lo.x) / size.x; p[i * 3 + 1] = (d.p[i * 3 + 1] - lo.y) / size.y; p[i * 3 + 2] = (d.p[i * 3 + 2] - lo.z) / size.z; bi[i * 4] = d.b[i]; bw[i * 4] = 1; } for (const [k, x, m] of [['position', p, 3], ['normal', new Float32Array(d.n), 3], ['a', new Float32Array(d.a), 4], ['bi', bi, 4], ['bw', bw, 4]]) g.setAttribute(k, new THREE.BufferAttribute(x, m)); g.setIndex(new THREE.BufferAttribute(order((n < 65536 ? Uint16Array : Uint32Array).from(d.ix), n), 1)); return g; };
   return { fill: geo(fill), hull: geo(hull), lo, hi };
 }
 // the big ball: many stones around a middle

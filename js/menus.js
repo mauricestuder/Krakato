@@ -96,8 +96,7 @@ export class Menus {
     this.app.offline();
     if (this.app.phone) return this.phone();
     this.app.scene('title'); this.page('title', `<h1 class="logo"><canvas role="img" aria-label="Krakato"></canvas></h1>
-<nav aria-label="Main menu">${item('fight', 'Fight', { cls: 'main', seed: 4 })}${item('cards', 'Card fight', { seed: 11 })}${item('story', 'Story', { seed: 5 }).replace('</button>', '<i class="beta">Beta</i></button>')}${item('online', 'Online', { seed: 8 })}<div class="pair">${item('learn', 'Tutorial', { seed: 6 })}${item('train', 'Practice', { seed: 7 })}</div>${item('help', 'How to play', { seed: 9 })}<div class="pair">${item('sound', 'Sound', { seed: 12 })}${item('keys', 'Keys', { seed: 13 })}</div>${boxItem()}</nav>
-<p class="note lead"><strong>${WHO[S.who].name}</strong><br>${NOTE[S.who]}</p>`, [['fight'], ['cards'], ['story'], ['online'], ['learn', 'train'], ['help'], ['sound', 'keys'], ...boxRow()]);
+<nav aria-label="Main menu"><div class="modes">${item('fight', 'Fight', { cls: 'main', seed: 4 })}${item('cards', 'Card fight', { seed: 11 })}${item('story', 'Story', { seed: 5 }).replace('</button>', '<i class="beta">Beta</i></button>')}${item('online', 'Online', { seed: 8 })}</div><div class="more">${item('learn', 'Tutorial', { seed: 6 })}${item('train', 'Practice', { seed: 7 })}${item('help', 'How to play', { seed: 9 })}${item('sound', 'Sound', { seed: 12 })}${item('keys', 'Keys', { seed: 13 })}${boxItem()}</div></nav>`, [['fight'], ['cards'], ['story'], ['online'], ['learn', 'train', 'help', 'sound', 'keys', ...boxRow().flat()]]);
   }
   // ---- online ----
   // the buttons of all pages for two
