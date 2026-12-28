@@ -296,4 +296,18 @@ kbd.none { color: #b8401f; border-color: #b8401f; border-style: dashed; }
 .sheet.cards .end { position: absolute; top: calc(var(--u) * 3); right: calc(var(--u) * 4); margin: 0; bottom: auto; } .sheet.cards .keysay { max-width: calc(var(--u) * 70); }
 .sheet.cards h2 { width: max-content; } .nowcard { position: absolute !important; margin: 0; top: calc(var(--u) * 3.4); right: calc(var(--u) * 4); width: calc(var(--u) * 46); text-align: right; line-height: 1.15; } .nowcard + * { margin-top: 0; } .sheet:has(.nowcard) h2 { width: max-content; }
 /* a small stamp: the story is not finished yet */
-.beta { position: absolute; left: calc(100% + var(--u) * 2.2); top: 50%; padding: .16em .5em .12em; border: calc(var(--u) * .22) solid var(--ink); border-radius: 5px 9px 6px 8px / 8px 5px 9px 6px; background: #f3bf38; color: var(--ink); font: 400 calc(var(--u) * 1.35) / 1 var(--big); font-style: normal; -webkit-text-stroke: 0; transform: translateY(-62%) rotate(-7deg); pointer-events: none; }
+.beta { position: absolute; left: calc(100% - var(--u) * .7); top: 50%; padding: .16em .5em .12em; border: calc(var(--u) * .22) solid var(--ink); border-radius: 5px 9px 6px 8px / 8px 5px 9px 6px; background: #3f8fd2; color: #fffaf0; transition: left .15s; font: 400 calc(var(--u) * 1.35) / 1 var(--big); font-style: normal; -webkit-text-stroke: 0; transform: translateY(-62%) rotate(-7deg); pointer-events: none; }
+/* the main menu: two of them fight across the whole screen, and a dark veil keeps them behind the text */
+#dim { position: fixed; inset: 0; display: none; pointer-events: none; background: linear-gradient(90deg, rgba(20, 16, 28, .84), rgba(20, 16, 28, .74) 34%, rgba(20, 16, 28, .28) 62%, rgba(20, 16, 28, .18)); }
+#dim::after { content: ''; position: absolute; inset: 0; background: #17131f; opacity: 0; transition: opacity .4s; } #dim.shut::after { opacity: 1; } .show #dim { display: block; }
+.show #version { left: calc(env(safe-area-inset-left, 0px) + max(5px, var(--u) * .9)); color: #a9a3b4; }
+.show #title .logo canvas { --l: calc(var(--u) * .26); --m: calc(var(--u) * -.26); filter: drop-shadow(var(--l) 0 0 #fff6df) drop-shadow(var(--m) 0 0 #fff6df) drop-shadow(0 var(--l) 0 #fff6df) drop-shadow(0 var(--m) 0 #fff6df); }
+.show #title .dashes path { fill: #fff6df; }
+/* the ways to play stand big on the left, one line under the other. Everything else is a row at the bottom */
+.show #title .logo { top: calc(var(--u) * 2.4); left: calc(50% - var(--u) * 45.4); width: calc(var(--u) * 45); }
+.show #title nav { position: static; transform: none; }
+.modes { position: absolute; left: calc(50% - var(--u) * 45.2); bottom: calc(var(--u) * 9.6); display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--u) * 1.1); }
+.show #title .modes .item { font-size: calc(var(--u) * 4.4); } .show #title .modes .main { font-size: calc(var(--u) * 6.4); }
+.more { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--u) * 6.2); padding-left: calc(50% - var(--u) * 45.2); display: flex; align-items: center; gap: calc(var(--u) * 2.6); background: rgba(20, 16, 28, .8); border-top: calc(var(--u) * .22) solid #17131f; }
+.show #title .more .item { font-size: calc(var(--u) * 2.3); padding-block: calc(var(--u) * .4); } .more .item .dashes { width: calc(var(--u) * 1.7); } .more:has([data-id=boxes]) { gap: calc(var(--u) * .5); }
+.item.on .beta { left: calc(100% + var(--u) * 2.2); }        /* makes room for the brush stroke of the chosen line */

@@ -20,7 +20,7 @@ import { S, foe, save } from './state.js';
 import { Learner, fresh } from './learn.js'; import { Room, clean, LONG } from './net.js';
 import { Boxes, dev } from './boxes.js';
 import { Lesson } from './lesson.js';
-import { Finish } from './finish.js';
+import { Finish, drawings, veils } from './finish.js';
 import { CARDS, DUEL, draw as drawCard } from './cards.js'; import { CardFx } from './cardfx.js';
 import { ROOMS, newRun, step as runStep } from './run.js'; import { RunHud, RunView } from './runview.js'; import { BELT, ROOM, foeOf, fresh as anew, roomOf, way } from './story.js'; import { dress } from './wear.js';
 const $ = (q) => document.querySelector(q), ui = $('#ui'), wipeEl = $('#wipe'), backEl = $('#back'), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), soft = matchMedia('(prefers-reduced-motion: reduce)');
@@ -52,8 +52,8 @@ const app = {
   },
   // which drawing stands behind the page
   scene(name, again) {
-    G.page = name; if (name === 'select' || name === 'place') for (const k of ['ring', 'temple']) fetchPlace(k).catch(() => {}); if (name === 'phone') fetchPlace(S.place).catch(() => {}); if (G.state !== 'menu') { app.leave(); G.state = 'menu'; view.scene = menu; for (const q of F) { menu.add(q.o); q.reset(); q.clip = null; q.paint = 0; } song('menu'); } view.size(); view.r.setClearColor('#f5eee3', 0); G.blank = false;
-    const two = name === 'title' || name === 'phone', up = name === 'phone' && tall(), on = G.on = name === 'select' ? [0, 1, 2] : name === 'title' ? [FIGHTERS.indexOf(S.who)] : two ? [again ? G.on[0] : turn++ % 3] : []; F.forEach((q, i) => { q.o.visible = on.includes(i); q.fig.dry = name === 'select'; }); backEl.innerHTML = ''; if (!on.length) return;
+    G.page = name; if (name === 'select' || name === 'place') for (const k of ['ring', 'temple']) fetchPlace(k).catch(() => {}); if (name === 'phone') fetchPlace(S.place).catch(() => {}); if (G.state !== 'menu' || G.show) { app.leave(); G.state = 'menu'; view.scene = menu; for (const q of F) { menu.add(q.o); q.reset(); q.clip = null; q.paint = 0; } song('menu'); } view.size(); view.r.setClearColor('#f5eee3', 0); G.blank = false; if (name === 'title') { G.on = []; G.m = 0; backEl.innerHTML = ''; F.forEach((q) => { q.o.visible = false; }); return show(); }
+    const two = name === 'phone', up = two && tall(), on = G.on = name === 'select' ? [0, 1, 2] : two ? [again ? G.on[0] : turn++ % 3] : []; F.forEach((q, i) => { q.o.visible = on.includes(i); q.fig.dry = name === 'select'; }); backEl.innerHTML = ''; if (!on.length) return;
     // one big hero: who was played last, on the phone somebody else every time
     if (two) { const n = on[0], q = F[n]; G.m = [19.5, 18, 17.5][n]; G.y = 22; q.mx = up ? 0 : HERO / G.m; q.face = -1; q.want1 = 1; } else { G.m = 10.4; G.y = 4.6; F.forEach((q, i) => { q.mx = (i - 1) * 31 / G.m; q.face = i === 2 ? -1 : 1; }); } app.lay();
     backEl.innerHTML = on.map((n, i) => `<i class="${two || i === 2 ? 'r' : ''}" style="${up ? 'left:calc(50% - var(--v) * 33);top:calc(var(--ct) + var(--v) * 9);width:calc(var(--v) * 66);height:calc(var(--v) * 40)' : two ? `left:calc(50% + var(--u) * ${HERO - 20});top:calc(50% - var(--u) * 11);width:calc(var(--u) * 40);height:calc(var(--u) * 28)` : `left:calc(50% + var(--u) * ${i * 31 - 44.5});top:calc(50% - var(--u) * 14);width:calc(var(--u) * 27);height:calc(var(--u) * 20)`}">${swash(TINT[n], 3 + n, { w: 86, dry: 1.7 })}</i>`).join(''); if (two) setTimeout(() => backEl.querySelectorAll('i').forEach((q) => q.classList.add('on')), 260);
@@ -80,7 +80,7 @@ const app = {
   // the story from the beginning again
   anew() { anew(); },
   boxes() { S.boxes = !S.boxes; save(); menus.boxes(); },
-  leave() { if (G.run) { runs.end(); G.run = null; rhud.o.innerHTML = ''; rhud.o.hidden = true; fight.add(fx.o); fx.clear(); } $('#hud').classList.remove('alarm'); rule.end(); for (const q of [...F, ...Object.values(twins)]) CardFx.dress(q, ''); for (const q of F) dress(q); if (don) don.o.visible = false; for (const w in twins) twins[w].o.visible = false; G.fin?.end(); G.fin = null; $('#hud').classList.remove('film'); root.classList.remove('watching'); awake(false); if (G.f) { hud.end(); fx.clear(); G.f = null; G.lesson = null; for (const q of G.F) q.foe = null; } G.paused = false; view.side = 0; world.duo.value = 0; for (const k in stages) stages[k].o.visible = false; document.body.classList.remove('fighting'); },
+  leave() { if (G.show) hide(); if (G.run) { runs.end(); G.run = null; rhud.o.innerHTML = ''; rhud.o.hidden = true; fight.add(fx.o); fx.clear(); } $('#hud').classList.remove('alarm'); rule.end(); for (const q of [...F, ...Object.values(twins)]) CardFx.dress(q, ''); for (const q of F) dress(q); if (don) don.o.visible = false; for (const w in twins) twins[w].o.visible = false; G.fin?.end(); G.fin = null; $('#hud').classList.remove('film'); root.classList.remove('watching'); awake(false); if (G.f) { hud.end(); fx.clear(); G.f = null; G.lesson = null; for (const q of G.F) q.foe = null; } G.paused = false; view.side = 0; world.duo.value = 0; for (const k in stages) stages[k].o.visible = false; document.body.classList.remove('fighting'); },
 };
 const menus = new Menus(ui, app);
 // a brush that comes from outside waits until the one that is moving has finished
@@ -99,7 +99,7 @@ const twin = (w) => { if (!twins[w]) { const q = twins[w] = new Fighter(w, w ===
 const called = (p) => p.cast?.name || WHO[p.who].name, inked = (p) => p.cast?.color || COL[p.who];
 // ---- the fight ----
 async function begin() {
-  app.leave(); menus.clear(); $('#hud').classList.toggle('boss', !!G.o.story); if (G.state !== 'fight') G.state = 'wait'; for (const q of F) q.o.visible = false; root.classList.toggle('watching', !!G.o.watch); view.size(); const N = G.net = G.o.net || null; if (N) G.o.wait = 0; const pl = G.place = G.o.story || N ? G.o.place : S.place, st = stages[pl] || (stages[pl] = await PLACES[pl][2](fight)); for (const k in stages) stages[k].o.visible = k === pl; G.stage = st; world.tint.value.set(TONE[pl]);
+  app.leave(); menus.clear(); $('#hud').classList.toggle('boss', !!G.o.story); if (G.state !== 'fight') G.state = 'wait'; for (const q of F) q.o.visible = false; root.classList.toggle('watching', !!G.o.watch); view.size(); const N = G.net = G.o.net || null; if (N) G.o.wait = 0; const pl = G.place = G.o.story || N ? G.o.place : S.place, st = stages[pl] || await place(pl); warm(); for (const k in stages) stages[k].o.visible = k === pl; G.stage = st; world.tint.value.set(TONE[pl]);
   const o = G.o, foe1 = o.story && o.foe; if (o.learn) o.train = true; const [me, you] = N ? o.who : o.watch ? PAIRS[turn++ % PAIRS.length].map((i) => FIGHTERS[i]) : [S.who, o.learn ? { quibbo: 'glubbok', glubbok: 'quibbo', rukko: 'quibbo' }[S.who] : foe1 ? foe1.who : o.foe || foe()]; const card = G.card = !o.cards ? '' : N ? o.card : o.card || drawCard(S.deck); if (card && !N) save(); G.f = newFight(me, you, { train: !!o.train, card, seed: N ? o.seed : 1 + Math.floor(Math.random() * 1e9), b: foe1 && { hp: foe1.hp, pow: foe1.pow } }); G.F = [me, you].map((w, i) => (i && w === me ? twin(w) : F[FIGHTERS.indexOf(w)])); if (me === you) G.f.p[1].cast = { two: true, color: TWO[you][1], look: you + '2' }; if (foe1) { G.F[1] = body(foe1); G.f.p[1].cast = foe1.name && foe1; dress(G.F[0], '', pl === 'roof'); st.at(o.x); st.take(false); if (ROOM[pl].alarm) $('#hud').classList.add('alarm'); } G.F.forEach((q, i) => { fight.add(q.o); q.o.visible = true; q.reset(); q.clip = null; q.fig.dry = false; q.fig.m.u.paint.value = 1; q.face = i ? -1 : 1; q.foe = G.F[1 - i]; });
   backEl.innerHTML = ''; const lv = o.watch ? 1.9 : foe1 ? foe1.level : S.level; if (foe1) for (const p of G.f.p) p.wins = RULE.wins - 1; G.bot = o.watch ? new Brain(0, lv) : null; G.lesson = o.learn ? new Lesson(G.f, taught) : null; view.wide = o.learn ? 1.24 : 1; G.brain = N ? null : G.lesson || (o.train ? new Dummy(1, DUMMY[o.how || 0]) : new Brain(1, lv, Math.random, { know: G.know = S.adapt && !o.watch && !foe1 && !card ? new Learner(1, S.know[me] ||= fresh()) : null })); if (N) G.know = null; G.acc = G.hold = G.slow = 0; G.ended = false; G.wallT = [0, 0]; view.scene = fight; view.r.setClearColor(foe1 ? AIR[pl] : '#6f6780', 1); view.side = 0; G.state = 'fight'; hud.start(G.f, { train: o.train, watch: o.watch, me: N ? N.me : 0, net: !!N }); hud.tip(!o.watch && !o.learn && (o.train || S.played < 3), o.train); for (const q of G.F) CardFx.dress(q, card); rule.start(card); if (card) { hud.deal(card, DUEL.show / 60); sfx.deal(); } if (o.watch) { menus.watch(); awake(true); } letGo(); song(foe1 ? (pl === 'roof' ? 'chase' : 'brawl') : pl); document.body.classList.add('fighting'); if (o.train) { G.f.pt = 168; G.f.phase = 'ready'; }
   for (let i = 0; i < 2; i++) one(); for (const q of G.F) { q.x = q.x1; q.y = q.y1; } view.follow(1, G.f, G.F[0], G.F[1], true); draw(0); draw(0);
@@ -243,8 +243,45 @@ function through(r) { const p = r.p; r.t++; p.hang = p.act = null; p.low = false
 // after a hit: flies back in an arc and falls out of the picture
 function fallen(r) { const p = r.p; p.on = null; p.hang = p.act = null; p.vy -= .011; p.y += p.vy; if (r.over !== 'pit') p.x += p.vx; r.t++; runs.run.update(r); }
 
+// ---- the fight behind the main menu ----
+// two bots, without any sound and without health bars. After every knockout the next two come, and the arena changes
+// SIDE: so much of the picture on the left lies under the menu. The two of them fight in the rest
+const SIDE = () => clamp(.5 - 4 * U() / innerWidth, .3, .5), place = (k) => (G.made ||= {})[k] ||= PLACES[k][2](fight).then((s) => { s.o.visible = false; return stages[k] = s; }).catch((e) => { delete G.made[k]; throw e; });
+let bout = Math.floor(Math.random() * 6), before = ''; const dim = $('#dim');
+function hide() { const s = G.show; G.show = null; root.classList.remove('show'); dim.className = ''; clearTimeout(s.wait); fx.clear(); for (const q of F) q.foe = null; Object.assign(view, s.eye); for (const k in stages) stages[k].o.visible = false; world.tint.value.set('#ffffff'); }
+// eye: how fine the picture is drawn. What the menu changes there does not count for the fights
+function show() { const s = G.show = { f: null, slow: 0, eye: { q: view.q, ms: view.ms, slow: view.slow } }; root.classList.add('show'); dim.className = 'shut'; next(s); }
+// without a connection the menu stays dark and tries again
+const next = (s) => { if (G.show === s) pair(s).catch(() => { if (G.show === s) s.wait = setTimeout(next, 5000, s); }); };
+async function pair(s) {
+  const n = bout++, k = before === 'ring' && stages.temple ? 'temple' : 'ring', st = stages[k] || await place(k); if (G.show !== s) return; if (!G.warm) { warm(); await sleep(30); if (G.show !== s) return; } before = k; const who = PAIRS[n % PAIRS.length].map((i) => FIGHTERS[i]), f = newFight(...who, { quick: 1, time: 999 });
+  fx.clear(); s.slow = 0; s.acc = 0; for (const q of F) q.o.visible = false; for (const q of F) q.foe = null; s.F = who.map((w) => F[FIGHTERS.indexOf(w)]); s.F.forEach((q, i) => { fight.add(q.o); q.o.visible = true; q.reset(); q.clip = null; q.fig.dry = false; q.paint = q.want1 = q.fig.m.u.paint.value = 1; q.face = i ? -1 : 1; q.foe = s.F[1 - i]; });
+  for (const j in stages) stages[j].o.visible = j === k; s.st = st; st.push[0] = st.push[1] = 0; world.tint.value.set(TONE[k]); view.scene = fight; view.r.setClearColor('#6f6780', 1); s.b = [0, 1].map((i) => new Brain(i, 1.5)); s.f = f; for (let i = 0; i < 2; i++) showStep(s); for (const q of s.F) { q.x = q.x1; q.y = q.y1; } view.beside(1, s.F[0], s.F[1], SIDE(), true); dim.className = '';
+}
+function showStep(s) {
+  const f = s.f, still = { x: 0, y: 0, press: [] }, ev = step(f, f.phase === 'fight' && !soft.matches ? s.b.map((b) => b.act(f)) : [still, still]).slice(); s.F.forEach((q, i) => q.update(f.p[i], f, f.p[1 - i], 1 / 60)); const kind = (i) => s.F[i].kind, wow = (c) => { s.st.cheer = Math.max(s.st.cheer, c); };
+  for (const e of ev) switch (e.k) {
+    case 'super': fx.begin(e.x, 1.05, kind(e.i), f.dark / 60 + .1); wow(.5); break; case 'next': if (e.act === 'geyser') fx.dust(e.x, 1.1); break; case 'jump': fx.dust(e.x, .7); break; case 'dash': fx.dust(e.x, .8, -e.dir); break; case 'land': fx.dust(e.x, e.heavy ? 1.2 : .8); break; case 'fall': fx.dust(e.x, 1.3); view.hit(.4); break; case 'wall': view.hit(.5); fx.dust(e.x, 1.4); break; case 'tech': fx.block({ x: e.x, y: e.y, w: 2 }, 1); break; case 'move': if (e.id === 'sp' && kind(e.i) === 2) fx.tear(f.p[e.i].x, f.p[e.i].face); break;
+    case 'hit': { const v = 1 - e.i, d = f.p[e.i].face; fx.hit(e, d, kind(v)); s.F[v].flash = [0, .35, .5, .7][e.w]; if (kind(v) === 1) s.F[v].fig.jolt = [0, .6, .85, 1.15][e.w]; view.hit([0, .15, .4, .8][e.w], d); if (kind(e.i) === 2 && e.act === 'sp') fx.shatter(e.x, e.y, d, e.i); if (e.w > 2) wow(.5); break; }
+    case 'block': { const d = f.p[1 - e.i].face; if (kind(1 - e.i) === 2 && f.p[1 - e.i].mv?.id === 'sp') fx.shatter(e.x, e.y, d, 1 - e.i); fx.block(e, d); break; } case 'end': s.slow = 1; wow(1); break;
+  }
+  if (f.phase === 'over' && f.pt === 170) { dim.className = 'shut'; s.wait = setTimeout(next, 450, s); }
+}
+function showFrame(s, dt) {
+  const f = s.f; if (!f) return; const r = s.slow > 0 ? .35 : 1; s.slow -= dt; s.acc += dt * 60 * r; let n = 0; while (s.acc >= 1 && n++ < 4) { s.acc--; showStep(s); } if (s.acc >= 1) s.acc = 0; const [a, b] = s.F, d = dt * r, al = clamp(s.acc);
+  fx.update(d); s.st.update(d, f); a.draw(al, d); b.draw(al, d); fx.follow(0, a, f.p[0]); fx.follow(1, b, f.p[1]); view.beside(dt, a, b, SIDE()); view.draw(); if (!app.wiping) view.watch(dt);
+}
+// what comes later is made ready while nobody waits for it: the second arena and the drawings of the finishers, one at a time
+function warm() { if (G.warm) return; G.warm = true; const home = F.map((q) => q.o.parent); for (const q of F) fight.add(q.o); view.ready(fight, fx.textures); F.forEach((q, i) => home[i].add(q.o)); if (!phone) prepare(); }
+const drawn = (o) => { const T = new Set(); o.traverse((m) => { for (const a of [m.material].flat()) if (a) for (const t of [a.map, ...Object.values(a.uniforms || {}).map((u) => u.value)]) if (t?.isTexture && t.image) T.add(t); }); return [...T]; };
+async function prepare() {
+  const jobs = [async () => { const s = stages.temple || await place('temple'); jobs.unshift(...drawn(s.o).map((t) => () => view.r.initTexture(t))); }, ...drawings.map((f) => () => f().forEach((t) => view.r.initTexture(t))), () => { const s = new THREE.Scene(); s.add(...(G.veils = veils())); view.r.compile(s, view.cam); }];
+  while (jobs.length) { do await sleep(300); while (app.wiping || G.state === 'run' || (G.f && G.f.phase !== 'ready')); try { await jobs.shift()(); } catch { /* then it is made when it is needed */ } }
+}
+
 let act = 3;
 function menuFrame(dt) {
+  if (G.show) return showFrame(G.show, dt);
   if (G.page === 'place') { if (!G.blank) { G.blank = true; view.draw(); } return; } G.blank = false; act -= dt; if (act < 0) { act = 3.5 + Math.random() * 3; const on = G.page === 'select' ? F.findIndex((q) => q.want1) : G.on[0]; if (on >= 0 && !F[on].clip) { const c = [['mk', 'lp', 'hk', 'sp'], ['mp', 'lp', 'mk', 'chp'], ['mp', 'lp', 'hp', 'win']][on][Math.floor(Math.random() * (G.page === 'select' ? 4 : 3))]; F[on].play(c, 74); } }
   for (const q of G.on.map((i) => F[i])) { q.paint += clamp(q.want1 - q.paint, -dt * 2.6, dt * 1.7); q.fig.m.u.paint.value = q.paint; q.show_(dt); } view.draw();
 }
@@ -262,13 +299,13 @@ addEventListener('click', (e) => { if (phone && G.fin && !G.fin.over && !e.targe
 // ---- keys ----
 initInput((code, e) => { initAudio(); if (app.wiping || G.state === 'load') return; if (G.fin && !G.fin.over && (code === 'Enter' || code === 'NumpadEnter' || code === 'Escape')) { e.preventDefault(); return skip(); } if (menus.wait) return menus.key(code, e); if (code === 'KeyH' && !(job(code) && G.state === 'fight' && !G.paused) && (dev || G.f?.opt.train || (menus.name === 'place' && menus.train))) return app.boxes(); if (G.state === 'run' && !G.paused) { if (code === 'Escape' || job(code) === 'pause') { e.preventDefault(); pause(); } return; } if (G.state === 'fight' && !G.paused && !G.o.watch) { if (G.lesson && (code === 'Enter' || code === 'NumpadEnter')) { e.preventDefault(); return skip(); } if (code === 'Escape' || job(code) === 'pause') { e.preventDefault(); pause(); } return; } menus.key(code, e); }, () => (G.state === 'fight' || G.state === 'run') && !G.paused && !G.o.watch);
 // phones allow sound only after a whole tap, not at its beginning
-for (const k of ['pointerdown', 'click']) addEventListener(k, initAudio); document.addEventListener('visibilitychange', look); addEventListener('blur', () => leave(true)); addEventListener('focus', look); for (const k of ['pointerdown', 'keydown']) addEventListener(k, () => leave(false), true); addEventListener('resize', () => { if (G.state === 'menu' && G.page === 'phone') app.scene('phone', true); else app.lay(); if (G.state === 'result' && G.o.watch) view.side = tall() ? 0 : .17; if (G.paused) view.draw(); }); addEventListener('contextmenu', (e) => e.preventDefault());
+for (const k of ['pointerdown', 'click']) addEventListener(k, initAudio); document.addEventListener('visibilitychange', look); addEventListener('blur', () => leave(true)); addEventListener('focus', look); for (const k of ['pointerdown', 'keydown']) addEventListener(k, () => leave(false), true); addEventListener('resize', () => { if (G.state === 'menu' && G.page === 'phone') app.scene('phone', true); else app.lay(); if (G.show) view.size(); if (G.state === 'result' && G.o.watch) view.side = tall() ? 0 : .17; if (G.paused) view.draw(); }); addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---- start ----
 (async () => {
   try {
     wipeEl.innerHTML = bands() + '<p>Drawing the arena</p>'; const [url] = await Promise.all([load('models/quibbo.bin'), ...['Krakato', 'Mansalva'].map((n) => document.fonts.load(`20px ${n}`)), ...FIGHTERS.flatMap((w) => ['ok', 'hurt', 'tired', 'win'].map((s) => `${w}-${s}`)).concat('ring', 'ring-ink', 'temple', 'temple-ink').map((n) => { const i = new Image(); i.src = `img/${n}.webp`; return i.decode().catch(() => {}); })]);
-    view = new View($('#game')); fight = view.scene; menu = new THREE.Scene(); track = new THREE.Scene(); runs = new RunView(track); F = [new Fighter('quibbo', new Quibbo(model = await readFigure(url)), menu), new Fighter('glubbok', new Glubbok(), menu), new Fighter('rukko', new Golem(), menu)]; fx = new FX(fight); rule = new CardFx(fight, fx); URL.revokeObjectURL(url); bar(1); for (const q of F) q.want1 = 1; await sleep(200);
+    view = new View($('#game')); fight = view.scene; menu = new THREE.Scene(); track = new THREE.Scene(); runs = new RunView(track); F = [new Fighter('quibbo', new Quibbo(model = await readFigure(url)), menu), new Fighter('glubbok', new Glubbok(), menu), new Fighter('rukko', new Golem(), menu)]; fx = new FX(fight); rule = new CardFx(fight, fx); URL.revokeObjectURL(url); bar(1); for (const q of F) q.want1 = 1; if (!phone) place('ring').catch(() => {}); await sleep(50);
     G.F = F; requestAnimationFrame(frame); { // a link to the room of a friend
       const code = clean(new URLSearchParams(location.search).get('room')); if (code) history.replaceState(null, '', location.pathname); app.wipe(() => { if (code.length === LONG && !phone) menus.join(code); else menus.title(); }); }
   } catch (e) { console.error(e); ui.innerHTML = `<div class="load"><h2 class="big">Krakato could not start</h2><p>Your browser needs WebGL 2. Try a new version of Chrome, Edge or Firefox.</p></div>`; }

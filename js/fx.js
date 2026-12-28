@@ -53,6 +53,7 @@ export class FX {
   }
   // o: size, life, grow, turn, vx, vy, g (falls), frames, flip
   add(map, x, y, o = {}) { const q = this.pool[this.n = (this.n + 1) % this.pool.length], a = Array.isArray(map) ? map : [map]; Object.assign(q, { t: -(o.wait || 0), life: o.life || .2, map: a, x, y, size: o.size || 1, grow: o.grow ?? .25, vx: o.vx || 0, vy: o.vy || 0, g: o.g || 0, spin: o.spin || 0, r: o.turn ?? this.R() * 6.283, sx: o.flip ? -1 : 1, z: o.z ?? .9, anim: o.anim, wide: o.wide || 1, flat: 0, along: o.along }); q.m.material.uniforms.map.value = a[0]; q.m.material.depthTest = !!o.depth; q.m.visible = false; return q; }
+  get textures() { return Object.values(this.T).flat(); }
   one(list) { return list[Math.floor(this.R() * list.length)]; }
   // two: the one who is hit wears the second colours
   hit(e, dir, who, two) {

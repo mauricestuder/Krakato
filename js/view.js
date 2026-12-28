@@ -28,5 +28,12 @@ export class View {
   place() { const s = this.shake * .045, t = this.t, d = this.h / 2 / TH, c = this.cam; c.position.set(this.x + this.kick + Math.sin(t * 71) * s, this.y + .85 + Math.sin(t * 83 + 1) * s, d); c.lookAt(this.x + this.kick, this.y + Math.sin(t * 77 + 2) * s * .6, 0); c.rotation.z += Math.sin(t * 59) * s * .05 + (this.roll || 0); c.updateMatrixWorld(); }
   // the camera of the menus stands still
   still(h, y) { this.x = 0; this.h = h; this.y = y; this.shake = this.kick = 0; this.place(); }
+  // the fight behind the main menu: in the middle of the part next to the menu. from: where that part begins, 0 to 1
+  beside(dt, A, B, from, snap) {
+    this.t += dt; const asp = this.cam.aspect, part = 1 - from, gap = Math.abs(A.x - B.x), h = Math.min(7.2, Math.max(4.1, (gap + 3.2) / (asp * part), 3.2 + Math.max(A.y, B.y) * .7)), k = snap ? 1 : 1 - Math.exp(-dt * 5); this.h = lerp(this.h, h, k); const w = this.h * asp, lim = R.wall + 2.8 - w * part / 2, x = Math.max(-lim, Math.min(lim, (A.x + B.x) / 2));
+    this.mid = lerp(snap ? x : this.mid, x, k); this.x = this.mid - w * from / 2; this.y = this.h * .5 - this.h * .17; this.shake *= Math.exp(-dt * 9); this.kick *= Math.exp(-dt * 8); this.place();
+  }
+  // everything goes to the graphics card before it is needed, so that nothing jerks at the first hit
+  ready(scene, tex) { for (const t of tex) this.r.initTexture(t); this.r.compile(scene, this.cam); }
   draw() { this.r.render(this.scene, this.cam); }
 }
