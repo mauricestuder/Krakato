@@ -269,3 +269,11 @@ input[type=range]:focus { outline: none; } input[type=range]:focus-visible { fil
 #room .start { top: calc(var(--u) * 44.3); } #room .go.set b { color: #4f7d2f; -webkit-text-stroke-color: var(--ink); }
 /* two of the same: the heads of the second one, see TWO in js/art.js */
 .two-quibbo img { filter: hue-rotate(280deg); } .two-glubbok img { filter: hue-rotate(200deg); } .two-rukko img { filter: hue-rotate(170deg); }
+/* the keys: every line is a button with what it is for and the key */
+#title nav .pair { display: flex; gap: calc(var(--u) * 4.4); }
+.sheet .keysay { margin-top: calc(var(--u) * .8); font-size: calc(var(--u) * 1.8); min-height: 1.3em; color: var(--soft); }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * .7) calc(var(--u) * 2.2); margin: calc(var(--u) * 1.6) 0 calc(var(--u) * 1); align-items: center; }
+.keys [data-id^="k:"] { display: flex; align-items: center; justify-content: space-between; height: calc(var(--u) * 5); padding: 0 calc(var(--u) * 1.2); font-size: calc(var(--u) * 1.8); border: calc(var(--u) * .2) solid transparent; border-radius: 12px 4px 10px 5px / 5px 11px 4px 12px; text-align: left; }
+.keys button b { font: calc(var(--u) * 1.8) / 1.1 var(--big); } .keys kbd { font-size: calc(var(--u) * 1.9); min-width: calc(var(--u) * 3.4); pointer-events: none; }
+.keys [data-id^="k:"].on { background: #f6dc9b; border-color: var(--ink); } .keys i { display: none; white-space: nowrap; font-style: normal; color: #b8401f; } .keys .wait i { display: block; } .keys .wait kbd { display: none; }
+.keys .item { grid-column: 2 / 4; justify-self: end; font-size: calc(var(--u) * 2.3); padding: calc(var(--u) * .5) calc(var(--u) * 1.3); }
