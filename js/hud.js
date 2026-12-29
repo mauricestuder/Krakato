@@ -1,7 +1,7 @@
 // What you see during a fight: health bars, heads, clock, combos, big words. The words are real text, the bars are painted.
 import { INK, brush, rnd, stroke, curve } from './pen.js';
 import { COL, blot, disc, frame, key, medal, power, swash } from './art.js';
-import { WHO, RULE } from './data.js'; import { CARDS } from './cards.js'; import { cardOf, picture } from './cardart.js'; import { cap, caps, fixed, job } from './keys.js'; import { step1 } from './trainer.js';
+import { WHO, RULE } from './data.js'; import { CARDS } from './cards.js'; import { ARMS } from './arms.js'; import { cardOf, picture } from './cardart.js'; import { cap, caps, fixed, job } from './keys.js'; import { step1 } from './trainer.js';
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; }, W = 370, H = 90, A = 12, B = 352, clamp = (x) => Math.max(0, Math.min(1, x));
 const SHADE = { quibbo: ['#e9a63f', '#c97a2c', '#f8d284'], glubbok: ['#8bb23a', '#547842', '#cfe07a'], rukko: ['#d6588c', '#96345f', '#f4adc8'], quibbo2: ['#8f74d6', '#5d4699', '#cdbcf6'], glubbok2: ['#a77bd8', '#6a4a9c', '#dcc6f6'], rukko2: ['#5aa6d0', '#336f96', '#b5dcf0'], guard: ['#6d92d4', '#3d5a9c', '#b4ccf2'], don: ['#efb63a', '#b9762a', '#ffe89a'] };
 // one painted bar. It starts at the head and gets shorter towards it
@@ -45,6 +45,8 @@ export class Hud {
     const c = cardOf(id, 'deal taped'), f = this.f; c.setAttribute('role', 'status'); this.o.append(c); requestAnimationFrame(() => requestAnimationFrame(() => c.classList.add('in')));
     setTimeout(() => { if (this.f !== f || !c.isConnected) return; c.classList.add('off'); setTimeout(() => c.remove(), 420); const t = $(`<div class="tag"><span class="pic"></span><b>${CARDS[id].name}</b></div>`); this.o.append(t); picture(id).then((q) => { const k = document.createElement('canvas'); k.width = 200; k.height = 150; k.getContext('2d').drawImage(q, 0, 0, 200, 150); t.firstChild.append(k); }); }, s * 1000);
   }
+  // what both have in their hand in this round
+  arms(a) { this.o.querySelectorAll('.held').forEach((e) => e.remove()); a.forEach((id, i) => this.o.querySelectorAll('.side')[i].append($(`<div class="held"><img src="img/arm-${id}.webp" alt="${ARMS[id].name}"></div>`))); }
   // the bar for the super move is full
   full(i) { const P = this.power[i]; P.classList.remove('pop'); void P.offsetWidth; P.classList.add('pop'); }
   // big brush letters in the middle. ms: how long they stay
