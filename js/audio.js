@@ -1,7 +1,7 @@
 // The sound engine, the music and the people who watch. The sounds of the fight are in sounds.js. Everything is made in code with WebAudio. The people who watch are very quiet on purpose.
 import { S } from './state.js';
 let ctx, master, music, fx, bus, sides = [], crowd, nbuf, verb, amb, ambF, on = null, next = 0, beat = 0, timer = 0;
-const HUSH = .0025, hush = () => ({ ring: HUSH, temple: HUSH * .6 }[on] || 0), gain = (k) => S.opt[k] ** 2 * 1.2, set = (n, v) => n && n.gain.setTargetAtTime(v, ctx.currentTime, .05), r = (a, b) => a + Math.random() * (b - a), BEND = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 2.4) / Math.tanh(2.4));
+const HUSH = .0025, hush = () => ({ ring: HUSH, temple: HUSH * .6, swamp: HUSH * .6 }[on] || 0), gain = (k) => S.opt[k] ** 2 * 1.2, set = (n, v) => n && n.gain.setTargetAtTime(v, ctx.currentTime, .05), r = (a, b) => a + Math.random() * (b - a), BEND = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 2.4) / Math.tanh(2.4));
 export { r };
 // where the next sounds come from: -1 left, 0 middle, 1 right
 export const side = (x = 0) => { if (ctx) bus = sides[Math.round(Math.max(-1, Math.min(1, x)) * 3) + 3]; };
@@ -26,17 +26,18 @@ export function voice(f, dur, { to = 0, mid = 0, vol = .2, form = [[600, 1]], mo
   for (const [hz, v] of form) { const b = ctx.createBiquadFilter(), k = ctx.createGain(); b.type = 'bandpass'; b.Q.value = 5; b.frequency.setValueAtTime(hz, t); if (move !== 1) b.frequency.exponentialRampToValueAtTime(hz * move, t + dur); k.gain.value = v * 2.4; am.connect(b).connect(k).connect(g); }
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + a); g.gain.setValueAtTime(vol, t + Math.max(a, dur * .55)); g.gain.exponentialRampToValueAtTime(.0001, t + dur); g.connect(out); if (wet) { const w = ctx.createGain(); w.gain.value = wet; g.connect(w).connect(verb); } o.start(t); o.stop(t + dur + .05);
 }
-// voices of the people who watch: 0 to 1. In the temple they are a little quieter
+// voices of the people who watch: 0 to 1. In the temple and the swamp they are a little quieter
 export function cheer(k) {
-  if (!ctx || !hush()) return; if (on === 'temple') k *= .7; const t = ctx.currentTime; amb.gain.cancelScheduledValues(t); amb.gain.setTargetAtTime(hush() + k * k * .06, t, .12); amb.gain.setTargetAtTime(hush(), t + .3 + k * .8, .5); ambF.frequency.setTargetAtTime(450 + k * 250, t, .1); ambF.frequency.setTargetAtTime(380, t + .8 + k, .6);
+  if (!ctx || !hush()) return; if (on !== 'ring') k *= .7; const t = ctx.currentTime; amb.gain.cancelScheduledValues(t); amb.gain.setTargetAtTime(hush() + k * k * .06, t, .12); amb.gain.setTargetAtTime(hush(), t + .3 + k * .8, .5); ambF.frequency.setTargetAtTime(450 + k * 250, t, .1); ambF.frequency.setTargetAtTime(380, t + .8 + k, .6);
   for (let i = 0; i < k * 7; i++) { const f = r(210, 460); tone(f, r(.3, .8), { type: 'sawtooth', vol: .016 + k * .012, to: f * r(1.1, 1.5), at: r(0, .5), a: .09, cut: r(900, 1700), out: crowd, wet: .5 }); } if (k > .7) for (let i = 0; i < 12; i++) noise(.03, { f: r(1000, 1900), vol: r(.03, .07), at: r(.1, 1.8), out: crowd });
 }
 // many mouths at once. ooh: something hard has happened, clap: well done
-export function ooh(k = 1) { if (!ctx || !hush()) return; if (on === 'temple') k *= .7; for (let i = 0; i < 9; i++) { const f = r(150, 340); voice(f, r(.55, .9), { mid: f * 1.12, to: f * .72, vol: .020 * k, form: [[430, 1], [850, .5]], move: .8, at: r(0, .13), a: .12, out: crowd, wet: .5 }); } }
-export function clap(k = 1) { if (!ctx || !hush()) return; if (on === 'temple') k *= .7; for (let i = 0; i < 26 * k; i++) noise(.025, { f: r(900, 1900), vol: r(.03, .08) * k, q: 1.2, at: r(.05, 1.5) ** 1.1, out: crowd, wet: .15 }); }
-// small things far away, now and then: a whistle and a camera in the ring, crickets and wind bells at the temple
+export function ooh(k = 1) { if (!ctx || !hush()) return; if (on !== 'ring') k *= .7; for (let i = 0; i < 9; i++) { const f = r(150, 340); voice(f, r(.55, .9), { mid: f * 1.12, to: f * .72, vol: .020 * k, form: [[430, 1], [850, .5]], move: .8, at: r(0, .13), a: .12, out: crowd, wet: .5 }); } }
+export function clap(k = 1) { if (!ctx || !hush()) return; if (on !== 'ring') k *= .7; for (let i = 0; i < 26 * k; i++) noise(.025, { f: r(900, 1900), vol: r(.03, .08) * k, q: 1.2, at: r(.05, 1.5) ** 1.1, out: crowd, wet: .15 }); }
+// small things far away, now and then: a whistle and a camera in the ring, crickets and wind bells at the temple, frogs, crickets and bubbles in the swamp
 function life() {
   const o = { out: crowd, wet: .5 }, q = Math.random(); if (on === 'ring') { if (q < .10) { tone(1500, .16, { ...o, vol: .012, to: 2300, a: .03 }); tone(2300, .28, { ...o, vol: .012, to: 1600, at: .17, a: .03 }); } else if (q < .25) { noise(.012, { ...o, f: 3800, vol: .05 }); noise(.02, { ...o, f: 2600, vol: .035, at: .07 }); } else if (q < .33) voice(r(200, 320), .4, { ...o, vol: .022, mid: 360, to: 250, form: [[620, 1], [1100, .6]], a: .05 }); }
+  if (on === 'swamp') { if (q < .24) for (let i = 0; i < 2; i++) voice(r(88, 130), .16, { ...o, vol: .020, form: [[340, 1], [960, .5]], move: 1.4, rough: 36, at: i * .24 }); else if (q < .50) for (let i = 0; i < 8; i++) tone(3700, .020, { ...o, vol: .010, at: i * .05 + (i > 3 ? .22 : 0), a: .004 }); else if (q < .62) for (let i = 0; i < 3; i++) { const f = r(300, 520); tone(f, .07, { ...o, vol: .014, to: f * 1.9, at: i * r(.09, .16), a: .008 }); } }
   if (on === 'temple') { if (q < .34) for (let i = 0; i < 9; i++) tone(4100, .022, { ...o, vol: .012, at: i * .045 + (i > 4 ? .2 : 0), a: .004 }); else if (q < .48) for (let i = 0; i < 4; i++) tone([1175, 1397, 1760, 2093][Math.random() * 4 | 0], 1.1, { ...o, vol: .014, at: i * r(.12, .3), a: .003 }); }
 }
 // ---- music ---- every place has its own. Numbers are half tones above the key, holes are rests
@@ -46,6 +47,8 @@ const SONG = {
   ring: { bpm: 118, key: 49, bass: [0, 0, , 3, , 0, 5, , 0, 0, , 3, , 6, 5, 3], lead: [12, , , 15, , , 17, , 15, , 12, , , , 10, , 12, , , 15, , , 18, 17, 15, , 12, , 10, , 7, ], drum: 'k.hks.h.k.hks.hs', brass: 1, vol: 1 },
   // a bamboo flute scale over deep drums
   temple: { bpm: 100, key: 55, bass: [0, , , , 0, , , , -4, , , , -2, , , ], lead: [12, , , 13, 12, , 7, , , , 8, , 7, , 5, , 7, , , , 12, , 13, , 17, , , 15, 13, , 12, ], drum: 'k..k..t.k.t.k.tt', flute: 1, vol: 1 },
+  // the swamp: a lazy washboard, a deep bass and a plucked tune with blue notes
+  swamp: { bpm: 106, key: 52, bass: [0, , , 0, , , 3, , 5, , , 5, , 6, 5, 3], lead: [12, , , 15, , 12, , , 17, , 18, 17, 15, , , , 12, , 15, , 17, , 15, , 12, , 10, , , 7, 10, ], drum: 'k.hht.h.k.hkt.ht', pluck: 1, vol: 1 },
   // the story: on tiptoe through the tower, a fight on the way, and the run over the roof
   sneak: { bpm: 104, key: 49, bass: [0, , , 0, , , 3, , 0, , , 0, , 7, 6, 5], lead: [, , , , 12, , 15, , , 18, , 17, , , , , , , , , 12, , 15, , , 10, , 11, 12, , , ], drum: 'k..hh.h.s..hh.hh', pluck: 1, vol: 1 },
   brawl: { bpm: 126, key: 49, bass: [0, 0, , 0, 3, , 0, , 5, 5, , 5, 6, , 5, 3], lead: [12, , 12, , 15, , , 12, , , 17, , 18, , 17, , 15, , 15, , 12, , , 10, , , 12, , , , , ], drum: 'k.hks.hhk.hks.hs', brass: 1, vol: 1 },

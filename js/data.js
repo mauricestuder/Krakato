@@ -2,6 +2,8 @@
 import { REACH } from './reach.js';
 export const RULE = { hp: 100, round: 60, wins: 2, wall: 4.6, start: 1.45, push: .56, stale: .88, gravity: .0125, buffer: 8, superBuffer: 30, scale: .84, scaleMin: .4, chip: .1, counter: 1.25, juggle: 2, walkBack: .82, dash: 18, lie: 34, rise: 26, deal: .004, take: .008, guard: .012 };
 export const LEVEL = ['Easy', 'Normal', 'Hard'];
+// the arenas to choose from. How they look is in stage.js
+export const ARENAS = ['ring', 'temple', 'swamp'];
 
 // which part of the body hits
 export const LIMB = {
