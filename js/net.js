@@ -1,6 +1,6 @@
 // Playing against a friend over the internet. Both browsers calculate the same fight and send each other only the keys, a few times each, so that a lost packet does not matter.
 // A key counts a few steps later than it was pressed, on both sides at the same step, so there is time for it to arrive. Whoever has no keys of the other one yet waits.
-import { FIGHTERS } from './data.js'; import { CARDS, draw } from './cards.js';
+import { ARENAS, FIGHTERS } from './data.js'; import { CARDS, draw } from './cards.js';
 const NAMES = ['lp', 'mp', 'hp', 'lk', 'mk', 'hk', 'sp', 'su', 'th'], ALL = 9 << NAMES.length;
 // one step of keys as a small number
 export const pack = (i) => (i.x + 1) + (i.y + 1) * 3 + 9 * i.press.reduce((m, b) => NAMES.includes(b) ? m | (1 << NAMES.indexOf(b)) : m, 0);
@@ -75,7 +75,7 @@ export class Room {
     if (m.k === 'hi') { if (m.ver !== this.ver) return this.end('old', true); if (!this.here) { this.here = true; this.on.open(); if (!this.me) this.share(); } return; }
     if (m.k === 'wish' && !this.me && this.here) { if (!(m.v > this.v1 || !this.v1) || m.g !== this.game) return; this.v1 = m.v; const w = FIGHTERS.includes(m.who) ? m.who : null; if (w) this.who[1] = w; this.ready[1] = !!m.ready && !!w; return this.share(); }
     if (m.k === 'room' && this.me) {
-      if (!(m.v > this.v) || !Array.isArray(m.who) || !Array.isArray(m.ready)) return; this.v = m.v; const w = (x) => (FIGHTERS.includes(x) ? x : null), new_ = m.game > this.game, mine = [this.who[1], this.ready[1]]; this.who = [w(m.who[0]), w(m.who[1])]; this.place = ['ring', 'temple'].includes(m.place) ? m.place : null; this.ready = [!!m.ready[0], !!m.ready[1]]; this.cards = !!m.cards; this.card = typeof m.card === 'string' && Object.hasOwn(CARDS, m.card) ? m.card : '';
+      if (!(m.v > this.v) || !Array.isArray(m.who) || !Array.isArray(m.ready)) return; this.v = m.v; const w = (x) => (FIGHTERS.includes(x) ? x : null), new_ = m.game > this.game, mine = [this.who[1], this.ready[1]]; this.who = [w(m.who[0]), w(m.who[1])]; this.place = ARENAS.includes(m.place) ? m.place : null; this.ready = [!!m.ready[0], !!m.ready[1]]; this.cards = !!m.cards; this.card = typeof m.card === 'string' && Object.hasOwn(CARDS, m.card) ? m.card : '';
       // the other one has not heard the last wish yet: it still counts on this side
       if (!new_ && m.s < (this.mv || 0)) [this.who[1], this.ready[1]] = mine;
       if (new_ && this.who[0] && this.who[1] && this.place) { this.game = m.game; return this.go(Math.max(2, Math.min(10, m.d | 0))); } this.on.change();

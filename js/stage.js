@@ -1,5 +1,5 @@
-// The two arenas, and at the end the seven rooms of the story (build/tower.py). All parts are 3D models that were drawn with the recipe of the fighters (build/ring.py, build/temple.py, build/crowd.py) and stand
-// behind each other here, like the paper stage of a theatre. The crowd consists of single characters, each moves on its own. Same flat floor and same walls in both.
+// The three arenas, and at the end the seven rooms of the story (build/tower.py). All parts are 3D models that were drawn with the recipe of the fighters (build/ring.py, build/temple.py, build/swamp.py, build/crowd.py) and stand
+// behind each other here, like the paper stage of a theatre. The crowd consists of single characters, each moves on its own. Same flat floor and same walls everywhere.
 import * as THREE from 'three';
 import { Pen, rnd } from './pen.js';
 import { logo } from './logo.js';
@@ -13,7 +13,7 @@ export const mat = (map, o = {}) => new THREE.ShaderMaterial({ uniforms: { map: 
 export const soft = (t) => { t.colorSpace = THREE.NoColorSpace; t.premultiplyAlpha = true; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t; };
 export const tex = (P) => soft(new THREE.CanvasTexture(P.c));
 // the pictures are loaded once
-const IMG = {}, NEED = { ring: ['hall', 'crowd', 'front', 'post-l', 'post-r', 'floor', 'lamps'], temple: ['sky', 'back', 'tree', 'crowd', 'front', 'lion', 'floor'] };
+const IMG = {}, NEED = { ring: ['hall', 'crowd', 'front', 'post-l', 'post-r', 'floor', 'lamps'], temple: ['sky', 'back', 'tree', 'crowd', 'front', 'lion', 'floor'], swamp: ['sky', 'back', 'tree', 'crowd', 'front', 'post', 'floor'] };
 for (const k of ['street', 'sewer', 'kitchen', 'casino', 'laser', 'vault', 'roof']) NEED[k] = ['wall', 'floor']; NEED.street.push('city'); NEED.roof.push('city'); NEED.casino.push('guests'); NEED.vault.push('bare');
 const ALSO = { city: 'city', guests: 'ring-crowd' };
 const pic = (n) => (IMG[n] ||= new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(() => ok(i)); i.onerror = () => { delete IMG[n]; no(new Error('Picture missing: ' + n)); }; i.src = new URL(`../img/${n}.webp`, import.meta.url); }));
@@ -27,7 +27,7 @@ export class Stage {
   // rows of { z, y, x (half width), d (distance between two), hz (how much of the air lies over them), gap (free in the middle), not (free places) }, from the back to the front
   crowd(img, rows, haze, seed) {
     const name = this.name;     const T = soft(new THREE.Texture(img)), r = rnd(seed), at = [], how = []; let bag = [];
-    for (const q of rows) { const n = Math.round(q.x * 2 / q.d); for (let i = 0; i <= n; i++) { const x = -q.x + i * q.d + (r() - .5) * q.d * .34; if (Math.abs(x) < (q.gap || 0) || q.not?.some((a) => Math.abs(x - a) < .62)) continue; if (!bag.length) bag = [...Array(20).keys()].filter((i) => ![14, 16, 18].includes(i) || name !== 'ring' || r() < .55).sort(() => r() - .5); at.push(x, q.y + (r() - .5) * .13, q.z + r() * .05, (q.s || 1) * (.95 + r() * .12)); how.push(bag.pop(), r() < .5 ? -1 : 1, r(), q.hz); } }
+    for (const q of rows) { const n = Math.round(q.x * 2 / q.d); for (let i = 0; i <= n; i++) { const x = -q.x + i * q.d + (r() - .5) * q.d * .34; if (Math.abs(x) < (q.gap || 0) || q.not?.some((a) => Math.abs(x - a) < .62)) continue; if (!bag.length) bag = [...Array(20).keys()].filter((i) => ![14, 16, 18].includes(i) || name === 'temple' || r() < .55).sort(() => r() - .5); at.push(x, q.y + (r() - .5) * .13, q.z + r() * .05, (q.s || 1) * (.95 + r() * .12)); how.push(bag.pop(), r() < .5 ? -1 : 1, r(), q.hz); } }
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.72, -.08, 0, .72, -.08, 0, .72, 1.72, 0, -.72, 1.72, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('at', new THREE.InstancedBufferAttribute(new Float32Array(at), 4)); g.setAttribute('how', new THREE.InstancedBufferAttribute(new Float32Array(how), 4));
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { map: { value: T }, t: { value: 0 }, cheer: { value: 0 }, roll: { value: 0 }, wide: { value: 1e4 }, haze: { value: new THREE.Color(haze) }, ...DUO }, transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: `attribute vec4 at, how; uniform float t, cheer, roll, wide; varying vec2 v; varying float hz;
@@ -87,7 +87,28 @@ export async function temple(scene) {
   }
   return S;
 }
-// ---- 3. the rooms of the tower. The wall is 20 m long and then begins again ----
+// ---- 3. the swamp at night ----
+export async function swamp(scene) {
+  const I = await fetchPlace('swamp'), S = new Stage(scene, 'swamp'), air = '#24505c';
+  S.layer(I.sky, { y: -2.2, z: -40, w: 48 }); S.layer(I.back, { y: -.4, z: -13, w: 24.8 });
+  for (const s of [-1, 1]) S.layer(I.tree, { x: s * 6.1, y: -.1, z: -8.9, w: 5.6, flip: s > 0, order: -1080 });
+  S.crowd(I.crowd, [{ z: -8.3, y: 1.42, x: 10, d: .84, hz: .60, gap: 3.4 }, { z: -7.4, y: 1.20, x: 9.4, d: .82, hz: .52, gap: 2.2 }, { z: -6.5, y: .94, x: 8.8, d: .82, hz: .44 }, { z: -5.6, y: .66, x: 8.4, d: .82, hz: .35 }, { z: -4.75, y: .36, x: 8, d: .84, hz: .26 }], air, 17).renderOrder = -1060;
+  S.flat('#1d4450', { y: -.10, z0: -13, z1: -4.6, w: 44, order: -1046 }); S.layer(I.front, { y: -.04, z: -4.4, w: 20, order: -1040 }); S.floor(soft(new THREE.Texture(I.floor)), { z0: -4.9, z1: 3.35, w: 26 });
+  for (const s of [-1, 1]) S.layer(I.post, { x: s * 5.75, y: -.08, z: -1.25, w: 1.7, flip: s > 0, order: -120 });
+  // points that move alone, all of them one mesh. a: four random numbers. where: the way of one point in the shader, look: how it is drawn
+  const cloud = (n, seed, z, order, where, look) => {
+    const g = new THREE.InstancedBufferGeometry(), R1 = rnd(seed), a = new Float32Array(n * 4), d = new Float32Array(n); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); for (let i = 0; i < n; i++) { a.set([R1(), R1(), R1(), R1()], i * 4); d[i] = z(i, R1); } g.setAttribute('a', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('z', new THREE.InstancedBufferAttribute(d, 1));
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, ...DUO }, side: THREE.DoubleSide, transparent: true, depthWrite: false, vertexShader: `attribute vec4 a; attribute float z; uniform float t; varying float k; varying vec2 q; void main(){ q = position.xy; float x, y, r; ${where} gl_Position = projectionMatrix * modelViewMatrix * vec4(x + q.x * r, y + q.y * r, z, 1.); }`, fragmentShader: `uniform vec3 duoC; uniform float duo; varying float k; varying vec2 q; void main(){ float l = length(q); vec4 c; ${look} gl_FragColor = vec4(mix(c.rgb, duoC, duo), c.a); }` })); m.frustumCulled = false; m.renderOrder = order; S.o.add(m); S.move.push((t) => { m.material.uniforms.t.value = t; });
+  };
+  // fireflies: a drawn dot with a soft ring of light, they blink. A few of them fly in front of the fighters
+  cloud(46, 5, (i, R1) => (i < 6 ? 1.5 + R1() * .6 : -1.2 - R1() * 7), 40, 'float s = t * (.16 + a.z * .16); x = (a.x - .5) * 17. + sin(s * 2.1 + a.w * 20.) * 1.1 + sin(s * 5.3 + a.y * 30.) * .28; y = .5 + a.y * 3.6 + sin(s * 3.1 + a.x * 25.) * .5; k = smoothstep(-.5, .35, sin(t * (.9 + a.z * 1.1) + a.w * 40.)); r = (.12 + a.w * .05) * (z > 0. ? .7 : 1.);',
+    'if (l > 1.) discard; if (l < .17) c = vec4(1., 1., .82, k); else if (l < .29) c = vec4(.95, .95, .42, .25 + k * .75); else c = vec4(.90, .95, .45, k * (l < .60 ? .34 : .14)); if (c.a < .01) discard;');
+  // bubbles of the swamp rise behind the fence and burst
+  cloud(14, 9, (i, R1) => -4.5 - R1() * .1, -1035, 'float n = a.y + t * (.13 + a.z * .09), u = fract(n), j = fract(sin(floor(n) * 12.9 + a.x * 78.2) * 437.5); x = (j - .5) * 15. + sin(t * 2. + a.w * 9.) * .05; y = .05 + u * 1.15; k = smoothstep(.93, 1., u); r = (.05 + a.w * .055) * (smoothstep(0., .15, u) + k * .5);',
+    'if (l > 1. || (k > .01 && l < .72 + k * .2)) discard; if (l > .76) c = vec4(.09, .15, .16, 1.); else if (length(q - vec2(-.3, .34)) < .2) c = vec4(.93, 1., .92, 1.); else c = vec4(.55, .82, .70, .55);');
+  return S;
+}
+// ---- 4. the rooms of the tower. The wall is 20 m long and then begins again ----
 export const AIR = { street: '#35335a', sewer: '#1d2a30', kitchen: '#4f7a88', casino: '#3a1626', laser: '#16283a', vault: '#3a4656', roof: '#2b2c58' }, WALL = -4.4;
 const ROLL = 'varying vec2 v; uniform vec2 off, rep; void main(){ v = uv * rep + off; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', LONG = 64;
 const rolling = (S, img, w, y, z, order, o) => { const t = soft(new THREE.Texture(img)), h = w * img.height / img.width, m = new THREE.Mesh(new THREE.PlaneGeometry(LONG, h), mat(t, o)); t.wrapS = THREE.RepeatWrapping; Object.assign(m.material.uniforms, { off: { value: new THREE.Vector2() }, rep: { value: new THREE.Vector2(LONG / w, 1) } }); m.material.vertexShader = ROLL; m.position.set(0, y + h / 2, z); m.renderOrder = order; m.frustumCulled = false; S.o.add(m); return m; };
@@ -105,4 +126,4 @@ const room = (name) => async (scene) => {
   const I = await fetchPlace(name), S = new Room(scene, name, I), t = soft(new THREE.Texture(I.floor)); t.wrapS = THREE.RepeatWrapping; S.flat(AIR[name], { y: -.05, z0: 0, z1: 9, w: 60, order: -330 });
   const m = S.ground = new THREE.Mesh(new THREE.PlaneGeometry(LONG, 8), mat(t)); Object.assign(m.material.uniforms, { off: { value: new THREE.Vector2() }, rep: { value: new THREE.Vector2(LONG / 10, 1) } }); m.material.vertexShader = ROLL; m.rotation.x = -Math.PI / 2; m.position.set(0, -.004, -.6); m.renderOrder = -300; m.frustumCulled = false; S.o.add(m); S.at(0); return S;
 };
-export const PLACES = { ring: ['Boxing Ring', 'Everybody came. Everybody yells.', ring], temple: ['Temple at Dusk', 'The whole village is watching.', temple], ...Object.fromEntries(Object.keys(AIR).map((k) => [k, [k, '', room(k)]])) };
+export const PLACES = { ring: ['Boxing Ring', 'Everybody came. Everybody yells.', ring], temple: ['Temple at Dusk', 'The whole village is watching.', temple], swamp: ['Swamp at Night', 'Mind the moss. It minds you.', swamp], ...Object.fromEntries(Object.keys(AIR).map((k) => [k, [k, '', room(k)]])) };
