@@ -99,7 +99,8 @@ svg { display: block; overflow: visible; }
 .levels.foes { top: calc(var(--u) * 37.7); } .foes .item { min-width: calc(var(--u) * 20); } .foes .face { position: relative; width: calc(var(--u) * 5.6); height: calc(var(--u) * 5.6); flex: none; margin: calc(var(--u) * -.4) 0; } .foes .face img { position: absolute; inset: 0; width: 100%; height: 100%; } .foes .item:not(.on):not(.set) .face { opacity: .55; }
 .levels .item { font-size: calc(var(--u) * 2.9); padding: calc(var(--u) * .5) calc(var(--u) * 1.3); }
 .levels .item .dashes { display: none; }
-#place .surprise { display: flex; align-items: center; gap: calc(var(--u) * 1.2); margin: 0; font-size: calc(var(--u) * 1.7); color: var(--soft); } .surprise i { font-style: normal; } .surprise b { margin-left: calc(var(--u) * .8); font: 400 calc(var(--u) * 2.9) / 1 var(--big); color: var(--ink); }
+/* a fight: nothing about the enemy, only how strong */
+.levels.solo { top: calc(var(--u) * 41.4); }
 /* the boxes to tick: what is chosen has the tick */
 .box { display: block; overflow: visible; } .box .tick { opacity: 0; transform: scale(.4) rotate(-14deg); transform-origin: 45% 60%; } .set > .box .tick { opacity: 1; transform: none; transition: transform .2s cubic-bezier(.2, .9, .3, 1.7), opacity .06s; }
 .card .box { position: absolute; left: calc(var(--u) * 2); top: calc(var(--u) * 2); width: calc(var(--u) * 5.2); }
