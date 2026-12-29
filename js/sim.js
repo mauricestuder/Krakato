@@ -1,6 +1,6 @@
 // The fight itself, without any graphics. step(fight, [inputA, inputB]) goes one 60th of a second further.
 // An input: { x: -1 / 0 / 1 (left, right), y: -1 down / 1 up, press: ['lp', ...] }. Holding away from the other one blocks.
-import { RULE as R, WHO, MOVES } from './data.js'; import { CARDS, DUEL, movesWith } from './cards.js';
+import { RULE as R, WHO, MOVES } from './data.js'; import { CARDS, DUEL, movesWith } from './cards.js'; import { ARMS, MATCH, armed } from './arms.js';
 export const NONE = { x: 0, y: 0, press: [] };
 // the same result in every browser, to the last digit: two players over the internet calculate the same fight. Math.sin and ** may differ a little
 const pow = (x, n) => { let r = 1; while (n-- > 0) r *= x; return r; }, arc = (u) => { const x = (u - .5) * Math.PI, q = x * x; return Math.max(0, 1 - q / 2 * (1 - q / 12 * (1 - q / 30 * (1 - q / 56 * (1 - q / 90))))); };
@@ -12,9 +12,11 @@ export function fighter(who, i, opt = {}) {
 }
 // opt.card: a card fight with the rule of this card, see cards.js. C: its numbers, in a normal fight there are none
 export function newFight(a, b, opt = {}) {
-  const C = CARDS[opt.card] || {}, duel = CARDS[opt.card] ? { hp: DUEL.hp, pow: C.pow } : 0, f = { p: [fighter(a, 0, duel || opt.a), fighter(b, 1, duel || opt.b)], opt, C, need: duel ? DUEL.wins : R.wins, grav: R.gravity * (C.grav || 1), wall: R.wall, seed: (opt.seed || 1) | 0, round: 0, ev: [], t: 0 };
+  const C = CARDS[opt.card] || {}, duel = CARDS[opt.card] ? { hp: DUEL.hp, pow: C.pow } : 0, f = { p: [fighter(a, 0, duel || opt.a), fighter(b, 1, duel || opt.b)], opt, C, need: duel ? DUEL.wins : opt.arms ? MATCH.wins : R.wins, grav: R.gravity * (C.grav || 1), wall: R.wall, seed: (opt.seed || 1) | 0, round: 0, ev: [], t: 0 };
   if (duel) for (const p of f.p) { p.M = movesWith(p.who, p.M, opt.card); if (C.jump) p.d = { ...p.d, jump: p.d.jump * C.jump }; } newRound(f); return f;
 }
+// a weapon in the right hand, for this round. arm: see arms.js, or nothing
+export function take(p, arm) { p.arm = ARMS[arm] ? arm : ''; p.A = ARMS[arm] || {}; p.M = armed(p.who, MOVES[p.who], arm); }
 export function newRound(f) {
   f.round++; f.time = (f.opt.time ?? (f.opt.card ? DUEL.time : R.round)) * 60; f.phase = 'ready'; f.pt = 0; f.stop = f.dark = 0; f.ct = 0; f.lead = f.opt.card && f.round === 1 && !f.opt.quick ? DUEL.show : 0; f.wall = R.wall; f.wind = 0; f.drops = [];
   f.p.forEach((p, i) => Object.assign(p, fresh, { hp: p.max, dirty: false, x: (i ? 1 : -1) * R.start, face: i ? -1 : 1, buf: [], tap: [0, 0, 0], lastX: 0, lastId: '', same: 0 }));
@@ -77,7 +79,7 @@ function hurt(f, a, v, b, o = {}) {
   const sup = a.mv?.rank === 5; if (sup && a.base < 0) a.base = v.taken;        // all hits of a super move count as one step of the combo
   const k = sup ? Math.max(.6, pow(R.scale, a.base)) : Math.max(R.scaleMin, pow(R.scale, v.taken)), counter = !o.throw && (v.st === 'attack' || v.st === 'airhit') && v.t < (blowOf(v) ? blowOf(v).s + blowOf(v).a + blowOf(v).r : 0), dmg = Math.max(1, (b.dmg + (v.y > 0 ? b.air || 0 : 0)) * a.pow * k * (counter ? R.counter : 1) * pow(R.stale, old(a)) * (b.at === 'head' && f.C.head || 1));
   if (!v.taken) v.tugged = 0; if (b.pull && v.tugged) b = { ...b, pull: 0, down: 1, push: .08 }; if (b.pull) v.tugged = 1;        // the tongue pulls only once in a combo
-  v.hp = Math.max(f.opt.train ? 1 : 0, v.hp - dmg); if (f.C.life && a.hp > 0) { a.hp = Math.min(a.max, a.hp + dmg * f.C.life); ev(f, 'life', { i: a.i, x: v.x, y: v.y + 1.1 }); } v.taken++; v.dirty = true; a.combo++; a.stats.hits++; a.stats.dmg += dmg; a.stats.best = Math.max(a.stats.best, a.combo); if (!sup) fill(f, a, dmg * R.deal); fill(f, v, dmg * R.take);
+  v.hp = Math.max(f.opt.train ? 1 : 0, v.hp - dmg); const life = b.life || f.C.life; if (life && a.hp > 0) { a.hp = Math.min(a.max, a.hp + dmg * life); ev(f, 'life', { i: a.i, x: v.x, y: v.y + 1.1 }); } v.taken++; v.dirty = true; a.combo++; a.stats.hits++; a.stats.dmg += dmg; a.stats.best = Math.max(a.stats.best, a.combo); if (!sup) fill(f, a, dmg * R.deal * (b.fill || 1)); fill(f, v, dmg * R.take);
   const flat = isFlat(v), low = v.low && grounded(v); v.mv = null; v.block = v.guard = false; v.at = b.at; v.heavy = b.w; v.t = 0; v.hitN++; v.pull = 0; const back = a.face, wall = Math.abs(v.x) > f.wall - .05 && Math.sign(v.x) === back; v.vx = back * b.push; if (wall) a.vx = -back * b.push * .9;
   const air = !grounded(v) || v.st === 'fly';
   if (b.up || b.down || air || flat || v.hp <= 0) { v.st = 'fly'; v.vy = b.up ? b.up * (air ? .62 : .82) : air ? .10 : b.w > 2 ? .13 : .1; v.vx = back * (b.up ? .024 : .036 + b.push * .35); v.juggle++; if (sup) { v.juggle = b.up ? 9 : v.juggle - 1; if (!b.up) { v.vy = .06; v.vx = back * .03; } } if (v.y <= 0) v.y = .01; v.low = false; if (b.pull) { v.vx = -back * .10; } }
@@ -85,7 +87,7 @@ function hurt(f, a, v, b, o = {}) {
     if (b.pull) { v.pull = b.pull; v.vx = 0; } }
   if (a.i !== undefined && b.pull) a.caught = 1;
   f.stop = v.hp <= 0 ? 16 : (b.stop || [0, 6, 9, 13][b.w]) + (counter ? 3 : 0); const my = (b.y[0] + b.y[1]) / 2, ty = v.y + (v.low ? v.d.crouch : v.d.tall) * .8;
-  ev(f, 'hit', { i: a.i, act: b.act, at: b.at, w: b.w, dmg, combo: a.combo, counter, x: v.x - back * v.d.wide * .7, y: Math.min(ty, Math.max(v.y + .25, a.y + my)), old: old(a), up: !!b.up, sup, down: !!b.down, pull: !!b.pull, wall, ko: v.hp <= 0 });
+  ev(f, 'hit', { i: a.i, act: b.act, at: b.at, w: b.w, dmg, combo: a.combo, counter, x: v.x - back * v.d.wide * .7, y: Math.min(ty, Math.max(v.y + .25, a.y + my)), old: old(a), up: !!b.up, sup, down: !!b.down, pull: !!b.pull, wall, ko: v.hp <= 0, arm: b.arm });
 }
 // Where somebody can be hit, and where a blow hits: it counts when the two touch. boxes.js draws exactly these.
 export const bodyBox = (v) => ({ x0: v.x - v.d.wide, x1: v.x + v.d.wide, y0: v.y + (v.y > 0 ? .22 : 0), y1: v.y + top(v), flat: isFlat(v), safe: v.safe > 0 || ['lie', 'rise', 'thrown', 'throw', 'ko'].includes(v.st) || (v.st === 'fly' && v.juggle >= R.juggle) });
@@ -102,7 +104,7 @@ function strike(f, a, v) {
   if (b.grab) { if (flying || v.firm > 0 || isFlat(v) || ['hit', 'blocked', 'fly', 'air', 'airhit'].includes(v.st)) return; a.hitSeg = a.seg; startThrow(f, a, v, b); return; }
   a.hitSeg = a.seg; a.touch = 1;
   if (guards(v, b)) {
-    v.st = 'blocked'; v.t = 0; v.stun = Math.max(4, b.stunB); v.heavy = b.w; v.guard = true; v.vx = a.face * b.push * .9; if (Math.abs(v.x) > f.wall - .05) a.vx = -a.face * b.push * .9; const chip = a.mv.rank >= 4 ? b.dmg * R.chip * (a.mv.rank - 3) : 0; fill(f, v, R.guard * (a.mv.rank === 5 ? .5 : 1)); if (a.mv.rank < 5) fill(f, a, R.guard * .6); if (chip && !f.opt.train) { v.hp = Math.max(1, v.hp - chip); v.dirty = true; }
+    v.st = 'blocked'; v.t = 0; v.stun = Math.max(4, b.stunB); v.heavy = b.w; v.guard = true; v.vx = a.face * b.push * .9; if (Math.abs(v.x) > f.wall - .05) a.vx = -a.face * b.push * .9; if (v.A?.shield) { v.vx *= .4; a.vx = -a.face * .11; } const chip = v.A?.shield ? 0 : a.mv.rank >= 4 ? b.dmg * R.chip * (a.mv.rank - 3) : 0; fill(f, v, R.guard * (a.mv.rank === 5 ? .5 : 1)); if (a.mv.rank < 5) fill(f, a, R.guard * .6); if (chip && !f.opt.train) { v.hp = Math.max(1, v.hp - chip); v.dirty = true; }
     v.stats.blocks++; f.stop = b.stop || (b.w > 1 ? 7 : 4); ev(f, 'block', { i: v.i, w: b.w, x: v.x - a.face * .42, y: Math.min(v.y + top(v) * .8, a.y + (b.y[0] + b.y[1]) / 2) }); return;
   }
   hurt(f, a, v, b);
@@ -118,7 +120,7 @@ function motion(f, p, o) {
   p.t++; if (p.safe > 0) p.safe--; if (p.firm > 0) p.firm--; const ice = f.C.slip, fr = () => { p.vx *= ice ? .93 : .86; };
   if (p.st === 'free') { if (!p.walk && !ice) p.vx = 0; }
   else if (p.st === 'dash') { if (p.t > 9) p.vx *= ice ? .97 : .8; if (p.t >= R.dash) { p.st = 'free'; p.t = 0; } }
-  else if (p.st === 'air' || p.st === 'airhit') { p.y += p.vy; p.vy -= f.grav; if (p.st === 'airhit' && p.t >= p.mv.len) { p.st = 'air'; p.mv = null; } if (p.y <= 0) { p.y = 0; p.vy = 0; p.vx *= ice ? .8 : 0; p.stun = p.st === 'airhit' ? 7 : 4; p.st = 'land'; p.t = 0; p.mv = null; ev(f, 'land', { i: p.i, x: p.x }); } }
+  else if (p.st === 'air' || p.st === 'airhit') { p.y += p.vy; p.vy -= f.grav; if (p.A?.fall && p.vy < -p.A.fall) p.vy = -p.A.fall; if (p.st === 'airhit' && p.t >= p.mv.len) { p.st = 'air'; p.mv = null; } if (p.y <= 0) { p.y = 0; p.vy = 0; p.vx *= ice ? .8 : 0; p.stun = p.st === 'airhit' ? 7 : 4; p.st = 'land'; p.t = 0; p.mv = null; ev(f, 'land', { i: p.i, x: p.x }); } }
   else if (p.st === 'land') { if (p.t >= p.stun) { p.st = 'free'; p.t = 0; } }
   else if (p.st === 'attack') {
     const b = blowOf(p); fr(); if (p.t < (b.safe || 0)) p.safe = 1;
@@ -138,7 +140,7 @@ function motion(f, p, o) {
 }
 export function step(f, inputs) {
   f.ev.length = 0; f.t++; const [a, b] = f.p; f.pt++;
-  if (f.phase === 'ready') { if (f.pt === 1) ev(f, 'round', { n: f.round }); if (f.pt >= (f.opt.quick ? 1 : f.opt.card ? (f.round === 1 ? 170 + f.lead : 84) : f.round === 1 ? 170 : 110)) { f.phase = 'fight'; f.pt = 0; ev(f, 'go'); } return f.ev; }
+  if (f.phase === 'ready') { if (f.pt === 1) ev(f, 'round', { n: f.round }); if (f.pt >= (f.opt.quick ? 1 : f.opt.card ? (f.round === 1 ? 170 + f.lead : 84) : f.opt.arms ? 96 : f.round === 1 ? 170 : 110)) { f.phase = 'fight'; f.pt = 0; ev(f, 'go'); } return f.ev; }
   if (f.phase === 'over') { for (const [p, o] of [[a, b], [b, a]]) { if (p.st === 'free' || p.st === 'dash' || p.st === 'land') { p.vx = 0; p.walk = 0; p.block = p.guard = p.low = false; p.st = 'free'; p.t++; } else motion(f, p, o); } fence(f); return f.ev; }
   if (f.stop > 0) { f.stop--; for (const p of f.p) for (const q of inputs[p.i].press) p.buf.push({ b: q, t: keep(q), x: inputs[p.i].x, y: inputs[p.i].y }); return f.ev; }
   if (f.dark > 0) { f.dark--; for (const p of f.p) for (const q of inputs[p.i].press) p.buf.push({ b: q, t: keep(q), x: inputs[p.i].x, y: inputs[p.i].y }); motion(f, f.p[f.by], f.p[1 - f.by]); fence(f); return f.ev; }

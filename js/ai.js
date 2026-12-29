@@ -18,7 +18,7 @@ export class Brain {
     if (this.seen.length > this.b.see + 1) this.seen.shift(); return this.seen[0];
   }
   think(f) {
-    if (!this.ready) { this.ready = 1; this.b.wits *= LIKE[f.p[this.i].who].sharp || 1; } if (this.know) this.b.wits = this.w0 ? this.w0 + (1 - this.w0) * .30 * this.know.old() : (this.w0 = this.b.wits); const me = f.p[this.i], you = f.p[1 - this.i], B = this.b, rnd = this.rnd, L = LIKE[me.who], b = blowOf(you), out = { x: 0, y: 0, press: [] }, fwd = me.face, d = Math.abs(me.x - you.x), s = this.look(f); this.duck = s.sq;
+    if (!this.ready) { this.ready = 1; this.b.wits *= LIKE[f.p[this.i].who].sharp || 1; } if (this.know) this.b.wits = this.w0 ? this.w0 + (1 - this.w0) * .30 * this.know.old() : (this.w0 = this.b.wits); const me = f.p[this.i], you = f.p[1 - this.i], B = this.b, rnd = this.rnd, L = LIKE[me.who], b = blowOf(you), out = { x: 0, y: 0, press: [] }, fwd = me.face, d = Math.abs(me.x - you.x), s = this.look(f); this.duck = s.sq; this.arm = (me.A?.len || 0) * .5;
     const big = me.power >= 1 && d < FAR[me.who] && you.y <= 0;
     if (s.n && s.n !== this.last && (s.b || s.flat)) {
       this.last = s.n; const m = this.mem; for (const k in m) m[k] *= .93; m[s.grab ? 'throw' : s.air ? 'jump' : s.low ? 'low' : s.over ? 'over' : 'high'] += 1; this.rep = s.id === this.repId ? this.rep + 1 : 0; const K = this.know, likes = K ? K.likes(s.grab ? 'th' : s.id === 'sp' || s.id === 'dsp' ? s.id : s.air ? 'jump' : s.low ? 'low' : s.b?.w > 2 ? 'hard' : 'high') : 0, wits0 = this.rep >= 2 ? B.spam : B.wits + (s.rank === 5 ? .2 : 0), wits = wits0 + (1 - wits0) * .75 * likes;
@@ -67,7 +67,7 @@ export class Brain {
     if (you.st === 'lie' || you.st === 'rise') { if (d < 1.3) out.x = -fwd; else if (d > 2) out.x = fwd; return out; }
     if (this.wait > 0) { this.wait--; if (this.plan === 'grab') { if (d < reach(me.M.th.seq[0], you) + .05) { this.plan = null; this.wait = 0; out.press.push('th'); } else out.x = fwd; return out; } if (this.plan) this.move(out, fwd, d); return out; }
     if (big && !['lie', 'rise', 'fly'].includes(you.st) && rnd() < B.super * .10) return this.press(me, 'su', out);
-    this.wait = Math.round(B.rest * L.quick * (.4 + rnd() * 1.2)); const mine = NEAR[me.who], m = this.mem, sum = m.low + m.over + m.high + m.throw + m.jump;
+    this.wait = Math.round(B.rest * L.quick * (.4 + rnd() * 1.2)); const mine = NEAR[me.who] + (me.A?.len || 0) * .6, m = this.mem, sum = m.low + m.over + m.high + m.throw + m.jump;
     if (d > mine + .75) this.plan = this.pick({ go: 2.2 * L.near, dash: (L.dash ?? 1) * L.near * (.3 + .7 * B.wits), stay: .45 * L.wait, jump: .3 * L.jump, special: d < reach(me.M.sp.seq[0], you) ? B.special * .6 * L.sp : 0, slide: me.who !== 'quibbo' && d < 3.2 ? .22 * B.special : 0 });
     else if (d > mine) this.plan = this.pick({ go: 1.3 * L.near, stay: .5 * L.wait, back: .35 * L.wait, hit: 1.5, jump: .4 * L.jump, special: .45 * B.special * L.sp, dash: .4 * (L.dash ?? 1) * L.near, slide: me.who !== 'quibbo' ? .25 * B.special : 0 });
     else this.plan = this.pick({ hit: 2.7, low: .9 + (s.block && !s.sq ? 1.3 * B.wits : 0), over: s.sq ? 1.5 * B.wits : .25, throw: L.th * (s.block ? 1.7 * B.wits + .4 : .4) * (d < 1.4 ? 1.3 : .2), back: .5 * L.wait, guard: .6 * (m.high + m.low) / sum + .15, stay: .4 * L.wait });
@@ -98,7 +98,7 @@ export class Brain {
     for (const id of ['chp', 'hk', ...(me.who === 'quibbo' ? ['dsp'] : [])]) { const b = me.M[id].seq[0], n = b.s + 2, y = you.y + you.vy * n - f.grav * n * n / 2, d = Math.abs(you.x + you.vx * n - me.x); if (y > .12 && d < reach(b, you) + (b.go || 0) * .5 && b.y[1] > y + .25 && b.y[0] < y + you.d.tall) w[id] = id === 'dsp' ? 1.5 : 1; }
     return Object.keys(w).length ? this.press(me, this.pick(w), out) : null;
   }
-  move(out, fwd, d) { const p = this.plan; if (p === 'go') out.x = d > 1.25 ? fwd : 0; else if (p === 'back' || p === 'guard') { out.x = -fwd; if (p === 'guard' && this.mem.low > this.mem.high) out.y = -1; } else if (p === 'dash') { this.tapped = (this.tapped + 1) % 4; out.x = this.tapped % 2 ? fwd : 0; if (d < 1.9) this.plan = null; } }
+  move(out, fwd, d) { const p = this.plan; if (p === 'go') out.x = d > 1.25 + this.arm ? fwd : 0; else if (p === 'back' || p === 'guard') { out.x = -fwd; if (p === 'guard' && this.mem.low > this.mem.high) out.y = -1; } else if (p === 'dash') { this.tapped = (this.tapped + 1) % 4; out.x = this.tapped % 2 ? fwd : 0; if (d < 1.9) this.plan = null; } }
   // a blow that reaches this far, at the right height, and is quick enough
   fits(me, you, d, time, hard) {
     const w = {}, tall = top({ ...you, low: this.duck }); for (const id of ['lp', 'mp', 'hp', 'lk', 'mk', 'hk', ...(this.duck || this.rnd() < .3 ? ['clp', 'cmp', 'clk', 'cmk', 'chk'] : []), ...(hard ? ['sp'] : [])]) { const b = me.M[id].seq[0]; if (id === 'sp' && (this.rnd() > this.b.special * .6 || (me.who === 'quibbo' && d < 1.5) || me.who === 'rukko')) continue; if (b.y[0] > tall - .04 || b.s > time - 1 || d > reach(b, you) + b.go * .8 + .02) continue; w[id] = hard ? b.dmg : { lp: 1.3, lk: 1.2, mp: 1.3, mk: 1.3, hp: .8, hk: .9, clp: .5, cmp: .7, clk: .6, cmk: .9, chk: .5 }[id]; }

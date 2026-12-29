@@ -69,6 +69,19 @@ export const sfx = {
   // the arm is pulled back like rubber, flies and snaps back
   arm() { for (let i = 0; i < 5; i++) tone(70 + i * 16, .09, { type: 'sawtooth', vol: .13, to: 92 + i * 18, cut: 900, at: i * .07 }); blub(90, .18, .05); glorp(78, .32, .24, { to: 120 }); }, stretch() { noise(.26, { f: 380, to: 1900, vol: .50, q: 1.1, a: .06 }); tone(110, .24, { type: 'sawtooth', vol: .16, to: 420, cut: 1500 }); }, twang() { for (let i = 0; i < 4; i++) tone(260 - i * 36, .07, { type: 'triangle', vol: .18 - i * .035, to: 190 - i * 30, at: i * .06 }); blub(150, .10, .22); },
   // a card is drawn: paper slides, the pencil draws, and there it is. A drop of ink hits the floor
+  // the weapons. w: how hard the blow is, nothing: only taken into the hand
+  arms(id, w = 0) {
+    const k = w ? .7 + w * .22 : .45; ({
+      pencil() { crack(2500, .34 * k); noise(.10, { f: 4200, vol: .22 * k, q: 2.2, at: .02 }); noise(.08, { f: 3300, vol: .18 * k, q: 2.2, at: .13 }); tone(620, .06, { type: 'triangle', vol: .20 * k, to: 420 }); },
+      pan() { [392, 1043, 1688, 2520].forEach((f, i) => tone(f, .9 - i * .17, { vol: [.30, .20, .12, .07][i] * k, a: .001, wet: .3 })); crack(3000, .34 * k); thump(170, .10, .4 * k); },
+      fish() { noise(.07, { f: 1500, vol: .62 * k, q: .8, a: .001 }); noise(.16, { f: 700, to: 260, vol: .34 * k, q: 1.2, at: .02 }); blub(190, .16 * k, .05); blub(260, .10 * k, .13); },
+      umbrella() { noise(.16, { f: 420, to: 1500, vol: .42 * k, q: .8, a: .02 }); crack(1500, .30 * k); thump(210, .08, .28 * k, .01); },
+      spring() { for (let i = 0; i < 7; i++) tone(230 + (i % 2) * 150, .09, { type: 'triangle', vol: .26 * k * (1 - i * .12), to: 420 - (i % 2) * 180, at: i * .06 }); thump(150, .12, .4 * k); },
+      chicken() { tone(720, .13, { type: 'sawtooth', vol: .15 * k, to: 1480, cut: 3200, a: .01 }); tone(1480, .20, { type: 'sawtooth', vol: .15 * k, to: 640, cut: 2900, at: .13 }); noise(.28, { f: 2400, vol: .06 * k, q: 3 }); },
+      plunger() { tone(150, .10, { vol: .5 * k, to: 90 }); noise(.10, { f: 500, to: 1700, vol: .34 * k, q: 3, at: .05 }); blub(130, .36 * k, .08, .12); crack(900, .3 * k, .12); },
+      bread() { for (let i = 0; i < 6; i++) crack(r(1500, 3400), r(.16, .34) * k, i * .022 + r(0, .012), .03); thump(180, .08, .30 * k); },
+    })[id]?.();
+  },
   deal() { noise(.20, { f: 1200, to: 3400, vol: .20, q: .8, a: .06 }); thump(120, .12, .22, .20); for (let i = 0; i < 7; i++) noise(.07, { f: r(2500, 3600), vol: .10, q: 1.8, at: .42 + i * .10, a: .02 }); [392, 523, 659].forEach((f, i) => tone(f, .34, { type: 'triangle', vol: .11, at: 1.2 + i * .08, wet: .3 })); },
   ink() { thump(84, .22, .45); noise(.16, { f: 1300, to: 260, vol: .34, q: 1.2 }); blub(150, .2, .03); drops(5, .07, .06, .3); },
   puddle() { noise(.34, { f: 900, to: 220, vol: .40, q: 1.6 }); for (let i = 0; i < 7; i++) blub(r(80, 190), .15, i * .05); }, geyser() { noise(.42, { f: 300, to: 2100, vol: .50, a: .06, wet: .3 }); thump(90, .3, .5); blub(100, .26); blub(170, .2, .08); drops(7, .08, .2, .6); glorp(90, .34, .3, { to: 170, at: .04 }); },
