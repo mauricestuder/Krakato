@@ -34,7 +34,7 @@ function go(f, p, id) {
   const m = p.M[id]; p.mv = m; p.st = m.air ? 'airhit' : 'attack'; p.t = 0; p.seg = 0; p.hitSeg = -1; p.touch = 0; p.low = !!m.crouch; p.block = p.guard = false; p.vx *= m.air ? 1 : f.C.slip ? .8 : .3; p.safe = 0; p.caught = 0; p.walk = 0;
   if (m.rank === 4) p.stats.specials++;
   // a super move: the bar is empty again, and everything else stands still for a moment
-  if (m.rank === 5) { p.power = 0; p.full = false; p.base = -1; p.stats.supers++; f.dark = m.seq[0].wait; f.by = p.i; ev(f, 'super', { i: p.i, name: m.name, x: p.x }); } ev(f, 'move', { i: p.i, id, name: m.name, rank: m.rank || 0 }); return true;
+  if (m.rank === 5) { p.power = 0; p.full = false; p.base = -1; p.stats.supers++; f.both = f.dark > 0; f.dark = Math.max(f.dark, m.seq[0].wait); f.by = p.i; ev(f, 'super', { i: p.i, name: m.name, x: p.x }); } ev(f, 'move', { i: p.i, id, name: m.name, rank: m.rank || 0 }); return true;
 }
 // which attack does a button mean right now?
 export function meaning(p, b, inp) {
@@ -52,7 +52,7 @@ const keep = (b) => (b === 'su' ? R.superBuffer : R.buffer);
 function control(f, p, o, inp) {
   p.tap = p.tap.map((t) => Math.max(0, t - 1)); for (const b of inp.press) p.buf.push({ b, t: keep(b), x: inp.x, y: inp.y }); p.buf = p.buf.filter((q) => q.t-- > 0);
   // light punch and light kick together are a throw, also when one finger is a little late
-  const a = p.buf.find((q) => q.b === 'lp'), k = p.buf.find((q) => q.b === 'lk'); if (a && k) { p.buf = p.buf.filter((q) => q !== a && q !== k); p.buf.unshift({ b: 'th', t: R.buffer, x: inp.x, y: inp.y }); }
+  const a = grounded(p) && p.buf.find((q) => q.b === 'lp'), k = p.buf.find((q) => q.b === 'lk'); if (a && k) { p.buf = p.buf.filter((q) => q !== a && q !== k); p.buf.unshift({ b: 'th', t: R.buffer, x: inp.x, y: inp.y }); }
   else if ((a || k) && p.st === 'attack' && p.seg === 0 && p.t <= 3 && !p.touch && ((k && ['lp', 'clp'].includes(p.mv.id)) || (a && ['lk', 'clk'].includes(p.mv.id)))) { p.buf = p.buf.filter((q) => q !== a && q !== k); go(f, p, 'th'); return; }
   if (inp.x !== p.lastX && inp.x) { const n = inp.x + 1; if (p.tap[n] && p.st === 'free' && grounded(p) && inp.y >= 0) dash(f, p, inp.x); p.tap[n] = 13; } p.lastX = inp.x;
   // the oldest press first; quick fingers can be up to three presses ahead
@@ -62,7 +62,7 @@ function control(f, p, o, inp) {
     const id = meaning(p, q.b, { x: q.x || inp.x, y: q.y || inp.y }); if (!id) continue;
     if (grounded(p) ? canAct(p) : p.st === 'air') { p.chain = 0; used(q); go(f, p, id); return; } if (grounded(p) && mayChain(p, id)) { p.chain = p.M[id].rank === 1 ? (p.chain || 0) + 1 : 0; used(q); go(f, p, id); return; }
   }
-  if (p.st === 'blocked') { p.low = low; p.block = back; return; } if (p.st !== 'free') return;
+  if (p.st === 'hit') p.hold = [back, low]; if (p.st === 'blocked') { p.low = low; p.block = back; return; } if (p.st !== 'free') return;
   p.block = back; p.low = low; p.walk = 0;
   // an attack is coming: stop walking and take the arms up
   const b = blowOf(o); p.guard = back && !!b && !b.none && (o.st === 'attack' || o.st === 'airhit') && o.t < b.s + b.a + 3 && Math.abs(o.x - p.x) < reach(b, p) + (b.go || 0) + .7 + Math.abs(o.vx) * 8;
@@ -104,7 +104,7 @@ function strike(f, a, v) {
   if (b.grab) { if (flying || v.firm > 0 || isFlat(v) || ['hit', 'blocked', 'fly', 'air', 'airhit'].includes(v.st)) return; a.hitSeg = a.seg; startThrow(f, a, v, b); return; }
   a.hitSeg = a.seg; a.touch = 1;
   if (guards(v, b)) {
-    v.st = 'blocked'; v.t = 0; v.stun = Math.max(4, b.stunB); v.heavy = b.w; v.guard = true; v.vx = a.face * b.push * .9; if (Math.abs(v.x) > f.wall - .05) a.vx = -a.face * b.push * .9; if (v.A?.shield) { v.vx *= .4; a.vx = -a.face * .11; } const chip = v.A?.shield ? 0 : a.mv.rank >= 4 ? b.dmg * R.chip * (a.mv.rank - 3) : 0; fill(f, v, R.guard * (a.mv.rank === 5 ? .5 : 1)); if (a.mv.rank < 5) fill(f, a, R.guard * .6); if (chip && !f.opt.train) { v.hp = Math.max(1, v.hp - chip); v.dirty = true; }
+    v.st = 'blocked'; v.t = 0; v.stun = Math.max(4, b.stunB); v.heavy = b.w; v.guard = true; v.vx = a.face * b.push * .9; if (Math.abs(v.x) > f.wall - .05) a.vx = -a.face * b.push * .9; if (v.A?.shield) { v.vx *= .4; a.vx = -a.face * .11; } const chip = v.A?.shield ? 0 : a.mv.rank >= 4 ? b.dmg * R.chip * (a.mv.rank - 3) : 0; fill(f, v, R.guard * (a.mv.rank === 5 ? .5 : 1)); if (a.mv.rank < 5) fill(f, a, R.guard * .6); if (chip && !f.opt.train) { v.hp = Math.max(Math.min(1, v.hp), v.hp - chip); v.dirty = true; }
     v.stats.blocks++; f.stop = b.stop || (b.w > 1 ? 7 : 4); ev(f, 'block', { i: v.i, w: b.w, x: v.x - a.face * .42, y: Math.min(v.y + top(v) * .8, a.y + (b.y[0] + b.y[1]) / 2) }); return;
   }
   hurt(f, a, v, b);
@@ -130,7 +130,7 @@ function motion(f, p, o) {
     if (p.t >= b.s + b.a + b.r) { if (p.seg < p.mv.seq.length - 1) { p.seg++; p.t = 0; p.touch = 0; if (o.st !== 'fly') p.face = Math.sign(o.x - p.x) || p.face; ev(f, 'next', { i: p.i, act: blowOf(p).act, x: p.x }); } else { p.st = 'free'; p.t = 0; p.mv = null; p.low = false; p.y = 0; p.caught = 0; } }
   } else if (p.st === 'hit' || p.st === 'blocked') {
     fr(); if (p.pull && p.st === 'hit') { const want = o.x + o.face * p.pull; p.x += (want - p.x) * .16; }
-    if (p.t >= p.stun) { p.st = 'free'; p.t = 0; p.taken = 0; o.combo = 0; p.pull = 0; }
+    if (p.t >= p.stun) { if (p.st === 'hit' && p.hold) [p.block, p.low] = p.hold; p.st = 'free'; p.t = 0; p.taken = 0; o.combo = 0; p.pull = 0; }
   } else if (p.st === 'fly') { p.y += p.vy; p.vy -= f.grav * .82; if (p.y <= 0) { p.y = 0; p.vy = 0; p.st = p.hp <= 0 ? 'ko' : 'lie'; p.t = 0; ev(f, 'fall', { i: p.i, x: p.x }); } }
   else if (p.st === 'lie') { fr(); if (p.t >= R.lie) { p.st = 'rise'; p.t = 0; p.taken = 0; o.combo = 0; p.juggle = 0; } } else if (p.st === 'rise') { p.vx = 0; if (p.t >= R.rise) { p.st = 'free'; p.t = 0; p.safe = 5; p.firm = 16; }        // firm: just got up, nobody can throw them yet
     } else if (p.st === 'ko') fr();
@@ -143,8 +143,8 @@ export function step(f, inputs) {
   if (f.phase === 'ready') { if (f.pt === 1) ev(f, 'round', { n: f.round }); if (f.pt >= (f.opt.quick ? 1 : f.opt.card ? (f.round === 1 ? 170 + f.lead : 84) : f.opt.arms ? 96 : f.round === 1 ? 170 : 110)) { f.phase = 'fight'; f.pt = 0; ev(f, 'go'); } return f.ev; }
   if (f.phase === 'over') { for (const [p, o] of [[a, b], [b, a]]) { if (p.st === 'free' || p.st === 'dash' || p.st === 'land') { p.vx = 0; p.walk = 0; p.block = p.guard = p.low = false; p.st = 'free'; p.t++; } else motion(f, p, o); } fence(f); return f.ev; }
   if (f.stop > 0) { f.stop--; for (const p of f.p) for (const q of inputs[p.i].press) p.buf.push({ b: q, t: keep(q), x: inputs[p.i].x, y: inputs[p.i].y }); return f.ev; }
-  if (f.dark > 0) { f.dark--; for (const p of f.p) for (const q of inputs[p.i].press) p.buf.push({ b: q, t: keep(q), x: inputs[p.i].x, y: inputs[p.i].y }); motion(f, f.p[f.by], f.p[1 - f.by]); fence(f); return f.ev; }
-  if (!f.opt.train) f.time--; if (f.opt.card) rule(f);
+  if (f.dark > 0) { f.dark--; for (const p of f.p) for (const q of inputs[p.i].press) p.buf.push({ b: q, t: keep(q), x: inputs[p.i].x, y: inputs[p.i].y }); motion(f, f.p[f.by], f.p[1 - f.by]); if (f.both) motion(f, f.p[1 - f.by], f.p[f.by]); fence(f); return f.ev; }
+  if (!f.opt.train) f.time = Math.max(0, f.time - 1); if (f.opt.card) rule(f);
   for (const [p, o] of [[a, b], [b, a]]) { if (['free', 'land'].includes(p.st) || (p.st === 'attack' && p.t < 3 && p.seg === 0)) { const s = Math.sign(o.x - p.x); if (s && Math.abs(o.x - p.x) > .05) p.face = s; } }
   for (const [p, o] of [[a, b], [b, a]]) control(f, p, o, inputs[p.i]);
   motion(f, a, b); motion(f, b, a); fence(f);
@@ -152,8 +152,8 @@ export function step(f, inputs) {
   const [p, q] = f.t % 2 ? [a, b] : [b, a], was = q.mv && (q.st === 'attack' || q.st === 'airhit') ? { mv: q.mv, seg: q.seg, t: q.t, st: q.st, hitSeg: q.hitSeg, y: q.y } : null; strike(f, p, q);
   if (q.mv) strike(f, q, p); else if (was && !was.mv.seq[was.seg].grab && p.mv && q.st !== 'thrown') { const now = { mv: null, seg: q.seg, t: q.t, st: q.st, hitSeg: q.hitSeg, y: q.y }; Object.assign(q, was); strike(f, q, p); const hit = q.hitSeg !== was.hitSeg; Object.assign(q, now); if (hit) q.touch = 0; }
   if (f.opt.train) { for (const p of f.p) if (p.st === 'free') fill(f, p, .012); for (const p of f.p) if (p.st === 'free' && p.t > 30) p.hp = Math.min(p.max, p.hp + 1.5); }
-  else if (a.hp <= 0 || b.hp <= 0 || f.time <= 0) {
-    const ko = a.hp <= 0 || b.hp <= 0, ra = a.hp / a.max, rb = b.hp / b.max, w = Math.abs(ra - rb) < .001 ? -1 : ra > rb ? 0 : 1; f.phase = 'over'; f.pt = 0; f.win = w; if (w >= 0) f.p[w].wins++; else { a.wins++; b.wins++; } f.perfect = w >= 0 && f.p[w].hp >= f.p[w].max && !f.p[w].dirty; f.drops = []; f.ko = ko; ev(f, 'end', { ko, win: w, perfect: f.perfect });
+  else if (a.hp <= 0 || b.hp <= 0 || (f.time <= 0 && a.st !== 'throw' && b.st !== 'throw')) {
+    const ko = a.hp <= 0 || b.hp <= 0, ra = a.hp / a.max, rb = b.hp / b.max, w = (ko ? ra === rb : Math.abs(ra - rb) < .001) ? -1 : ra > rb ? 0 : 1; f.phase = 'over'; f.pt = 0; f.win = w; if (w >= 0) f.p[w].wins++; else { a.wins++; b.wins++; } f.perfect = w >= 0 && f.p[w].hp >= f.p[w].max && !f.p[w].dirty; f.drops = []; f.ko = ko; ev(f, 'end', { ko, win: w, perfect: f.perfect });
   }
   return f.ev;
 }

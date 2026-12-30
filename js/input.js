@@ -7,14 +7,15 @@ let queue = [];
 const turn = ([c, on]) => { if (on) down.add(c); else down.delete(c); }, flush = () => { queue.forEach(turn); queue = []; };
 export const letGo = () => { down.clear(); queue = []; };
 // what is still held on the keyboard when a run starts or goes on: whoever holds D wants to run
-export const keepHeld = () => { for (const c of real) if (['left', 'right'].includes(job(c))) down.add(c); };
+// (low: in a fight also whoever still crouches)
+export const keepHeld = (low) => { for (const c of real) if (['left', 'right', low && 'down'].includes(job(c))) down.add(c); };
 const is = (f) => { for (const c of down) if (f(c)) return true; return false; }, held = (j) => is((c) => job(c) === j), side = () => held('right') - held('left');
 // key(code, event) is called for every press, for the menus. playing(): true while the keys belong to the fight
 export function initInput(key, playing) {
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return; use(false); if (e.target.matches?.('input[type=range]') && ['ArrowLeft', 'ArrowRight'].includes(e.code)) return;
     if (playing() && (job(e.code) || SHIFT.includes(e.code) || ['Space', 'Tab'].includes(e.code)) || ['ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
-    real.add(e.code); if (e.repeat) return; queue.push([e.code, true]); if (!playing()) flush(); key(e.code, e);
+    real.add(e.code); if (e.repeat) { if (['Enter', 'NumpadEnter'].includes(e.code)) e.preventDefault(); return; } queue.push([e.code, true]); if (!playing()) flush(); key(e.code, e);
   });
   addEventListener('keyup', (e) => { real.delete(e.code); queue.push([e.code, false]); if (!playing()) flush(); }); addEventListener('blur', () => { real.clear(); letGo(); });
 }
