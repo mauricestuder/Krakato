@@ -1,6 +1,7 @@
 // Reads a figure made by build/pack.py and moves it with a skeleton (rig.js).
 import * as THREE from 'three';
 import { order } from './order.js';
+import { unsqueeze } from './pack.js';
 import { Rig } from './rig.js';
 import { AT } from './pose.js';
 import { figureMats, hex, Streaks } from './ink.js';
@@ -10,14 +11,15 @@ function half(x) { const e = (x >> 10) & 31, f = x & 1023, s = x & 32768 ? -1 : 
 
 const SIZE = 1.22;      // a little bigger than built, so he can look the slime in the eye
 
+// a figure as build/pack.py writes it, or the small one of build/squeeze.mjs
 export async function readFigure(url) {
-  const b = await (await fetch(url)).arrayBuffer(), n = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), g = new THREE.BufferGeometry();
+  let b = await (await fetch(url)).arrayBuffer(); if (new Uint8Array(b, 0, 1)[0] === 31 && new Uint8Array(b, 1, 1)[0] === 139) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); const n = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), g = new THREE.BufferGeometry();
   for (const [k, [at, count, size, kind]] of Object.entries(head.data)) {
-    let x;
-    if (kind === 'f2') x = Float32Array.from(new Uint16Array(b, 4 + n + at, count), half); else x = new KIND[kind](b, 4 + n + at, count);
+    let x; if (head.squeezed) { x = unsqueeze(new Uint8Array(b, 4 + n + at), count, size, kind); if (kind === 'f2') x = Float32Array.from(x, half); }
+    else if (kind === 'f2') x = Float32Array.from(new Uint16Array(b, 4 + n + at, count), half); else x = new KIND[kind](b, 4 + n + at, count);
     if (k === 'index') g.setIndex(new THREE.BufferAttribute(x, 1)); else g.setAttribute(k, new THREE.BufferAttribute(x, size, ['position', 'normal', 'bw'].includes(k)));
   }
-  g.setIndex(new THREE.BufferAttribute(order(g.index.array, g.attributes.position.count), 1)); return { head, g };
+  if (!head.squeezed) g.setIndex(new THREE.BufferAttribute(order(g.index.array, g.attributes.position.count), 1)); return { head, g };
 }
 
 // his tongue: a soft bar that shoots out of the mouth, thick at the end. to: how far it goes in metres, when it has caught somebody

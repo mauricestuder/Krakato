@@ -6,7 +6,7 @@ import { Glubbok } from './slime.js';
 import { Golem } from './golem.js';
 import { Fighter } from './fighter.js';
 import { FX } from './fx.js';
-import { AIR, PLACES, fetchPlace } from './stage.js';
+import { AIR, PLACES, empty, fetchPlace } from './stage.js';
 import { world } from './ink.js';
 import { ARENAS, FIGHTERS, WHO, RULE } from './data.js';
 import { NONE, THROW, blowOf, newFight, newRound, step, take, winner } from './sim.js';
@@ -34,7 +34,8 @@ paper($('#paper')); addEventListener('resize', () => paper($('#paper')));
 ui.innerHTML = `<div class="load"><canvas></canvas><div class="bar">${swash('#e4d6bb', 6)}${swash(COL.orange, 6)}</div></div>`;
 { const c = ui.querySelector('canvas'); c.style.width = 'calc(var(--u) * 46)'; drawLogo(c, U() * 46, 'ink'); }
 const bar = (p) => ui.querySelector('.load')?.style.setProperty('--p', p);
-async function load(url) { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); const all = +r.headers.get('content-length') || 4.7e6, R = r.body.getReader(), a = []; let n = 0; for (;;) { const { done, value } = await R.read(); if (done) break; a.push(value); n += value.length; bar(clamp(n / all) * .9); } return URL.createObjectURL(new Blob(a)); }
+async function load(url) { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); const all = +r.headers.get('content-length') || 1.26e6, R = r.body.getReader(), a = []; let n = 0; for (;;) { const { done, value } = await R.read(); if (done) break; a.push(value); n += value.length; bar(clamp(n / all) * .9); } return URL.createObjectURL(new Blob(a)); }
+const picture = (n) => { const i = new Image(); i.src = `img/${n}.webp`; return i.decode().catch(() => {}); };
 let view, F, fx, rule, menu, fight, track, runs, don, model; const twins = {}; const rhud = new RunHud($('#hud')); const stages = {}, hud = new Hud($('#hud')), boxes = new Boxes($('#game'));
 
 // the colour behind a fighter in the menus, and which two are on the first page. Every visit shows another pair
@@ -45,6 +46,8 @@ const G = { state: 'load', f: null, paused: false, acc: 0, hold: 0, slow: 0, rat
 let lock = null; const awake = async (on) => { try { if (on) { if (!lock || lock.released) lock = await navigator.wakeLock?.request('screen'); } else { const l = lock; lock = null; await l?.release(); } } catch { /* not possible here */ } };
 const app = {
   wiping: false, phone,
+  // the drawings of the arenas for the pages where you choose one. They come after the start, and those pages wait for them
+  cards() { return app.drawn ||= Promise.all(ARENAS.flatMap((k) => [k, k + '-ink']).map(picture)); },
   // a brush covers the page, then fn changes it, then the brush leaves
   async wipe(fn) {
     if (app.wiping) return; app.wiping = true; letGo(); sfx.wipe(); wipeEl.className = 'in'; await sleep(soft.matches ? 60 : 440); const w = setTimeout(() => wipeEl.classList.add('wait'), 250);
@@ -75,7 +78,7 @@ const app = {
   room(code) {
     app.offline(); const n = net = new Room({
       code: () => net === n && menus.waiting(n), change: () => net === n && menus.roomNews(n), gone: (why) => net === n && lost(why),
-      open: () => { if (net !== n) return; if (document.hidden || !document.hasFocus()) { document.title = 'Your friend is here!'; } sfx.star(1); calm(() => net === n && !n.dead, () => menus.room(n)); },
+      open: () => { if (net !== n) return; if (document.hidden || !document.hasFocus()) { document.title = 'Your friend is here!'; } sfx.star(1); calm(() => net === n && !n.dead, () => app.cards().then(() => menus.room(n))); },
       go: (g) => { if (net !== n) return; const o = { ...g, net: n }; sfx.start(); calm(() => net === n && !n.dead, () => { G.o = o; return begin(); }); },
     }, app.link, $('#version').textContent); n.opt = app.peer; n.start(code); return n;
   },
@@ -108,7 +111,7 @@ const twin = (w) => { if (!twins[w]) { const q = twins[w] = new Fighter(w, w ===
 const called = (p) => p.cast?.name || WHO[p.who].name, inked = (p) => p.cast?.color || COL[p.who];
 // ---- the fight ----
 async function begin() {
-  app.leave(); menus.clear(); $('#hud').classList.toggle('boss', !!G.o.story); if (G.state !== 'fight') G.state = 'wait'; for (const q of F) q.o.visible = false; root.classList.toggle('watching', !!G.o.watch); view.size(); const N = G.net = G.o.net || null; if (N) G.o.wait = 0; const pl = G.place = G.o.story || N ? G.o.place : S.place, st = stages[pl] || await place(pl); warm(); for (const k in stages) stages[k].o.visible = k === pl; G.stage = st; world.tint.value.set(TONE[pl]);
+  app.leave(); menus.clear(); $('#hud').classList.toggle('boss', !!G.o.story); if (G.state !== 'fight') G.state = 'wait'; for (const q of F) q.o.visible = false; root.classList.toggle('watching', !!G.o.watch); view.size(); const N = G.net = G.o.net || null; if (N) G.o.wait = 0; const pl = G.place = G.o.story || N ? G.o.place : S.place, st = stages[pl] || await place(pl); warm(); for (const k in stages) { stages[k].o.visible = k === pl; if (k !== pl && !ARENAS.includes(k)) empty(stages[k]); } G.stage = st; world.tint.value.set(TONE[pl]);
   const o = G.o, foe1 = o.story && o.foe; if (o.learn) o.train = true; const [me, you] = N ? o.who : o.watch ? PAIRS[turn++ % PAIRS.length].map((i) => FIGHTERS[i]) : [S.who, o.learn ? { quibbo: 'glubbok', glubbok: 'quibbo', rukko: 'quibbo' }[S.who] : foe1 ? foe1.who : o.foe || foe()]; const card = G.card = !o.cards ? '' : N ? o.card : o.card || drawCard(S.deck); if (card && !N) save(); G.f = newFight(me, you, { train: !!o.train, card, arms: !!o.arms, seed: N ? o.seed : 1 + Math.floor(Math.random() * 1e9), b: foe1 && { hp: foe1.hp, pow: foe1.pow } }); G.F = [me, you].map((w, i) => (i && w === me && !foe1 ? twin(w) : F[FIGHTERS.indexOf(w)])); if (me === you) G.f.p[1].cast = { two: true, color: TWO[you][1], look: you + '2' }; if (foe1) { G.F[1] = body(foe1); G.f.p[1].cast = foe1.name && foe1; dress(G.F[0], '', pl === 'roof'); st.at(o.x); st.take(false); if (ROOM[pl].alarm) $('#hud').classList.add('alarm'); } G.F.forEach((q, i) => { fight.add(q.o); q.o.visible = true; q.reset(); q.clip = null; q.fig.dry = false; q.fig.m.u.paint.value = 1; q.face = i ? -1 : 1; q.foe = G.F[1 - i]; });
   backEl.innerHTML = ''; const lv = o.watch ? 1.9 : foe1 ? foe1.level : S.level; if (foe1) for (const p of G.f.p) p.wins = RULE.wins - 1; G.bot = o.watch ? new Brain(0, lv) : null; G.lesson = o.learn ? new Lesson(G.f, taught) : null; view.wide = o.learn ? 1.24 : 1; G.brain = N ? null : G.lesson || (o.train ? new Dummy(1, DUMMY[o.how || 0]) : new Brain(1, lv, Math.random, { know: G.know = S.adapt && !o.watch && !foe1 && !card && !o.arms ? new Learner(1, S.know[me] ||= fresh()) : null })); if (N) G.know = null; G.acc = G.hold = G.slow = 0; G.ended = false; G.wallT = [0, 0]; view.scene = fight; view.r.setClearColor(foe1 ? AIR[pl] : '#6f6780', 1); view.side = 0; G.state = 'fight'; hud.start(G.f, { train: o.train, watch: o.watch, me: N ? N.me : 0, net: !!N }); coach(); if (o.surprise && !card && !o.arms) setTimeout(() => { if (G.f?.p[1].who !== you || G.o !== o || G.paused || G.f.round !== 1) return; hud.shout(WHO[you].name + '!', { ms: 900, two: 1, ink: COL[you] }); sfx.greet(FIGHTERS.indexOf(you)); }, 250); for (const q of G.F) CardFx.dress(q, card); rule.start(card || (o.arms ? 'life' : '')); if (card) { hud.deal(card, DUEL.show / 60); sfx.deal(); } if (o.watch) { menus.watch(); awake(true); } letGo(); keepHeld(true); song(foe1 ? (pl === 'roof' ? 'chase' : 'brawl') : pl); document.body.classList.add('fighting'); if (o.train) { G.f.pt = 168; G.f.phase = 'ready'; } if (o.arms) choose();
   for (let i = 0; i < 2; i++) one(); for (const q of G.F) { q.x = q.x1; q.y = q.y1; } view.follow(1, G.f, G.F[0], G.F[1], true); draw(0); draw(0);
@@ -334,8 +337,8 @@ for (const k of ['pointerdown', 'click']) addEventListener(k, initAudio); docume
 // ---- start ----
 (async () => {
   try {
-    wipeEl.innerHTML = bands() + '<p>Drawing the arena</p>'; const [url] = await Promise.all([load('models/quibbo.bin'), ...['Krakato', 'Mansalva'].map((n) => document.fonts.load(`20px ${n}`)), ...FIGHTERS.flatMap((w) => ['ok', 'hurt', 'tired', 'win'].map((s) => `${w}-${s}`)).concat(ARENAS.flatMap((k) => [k, k + '-ink'])).map((n) => { const i = new Image(); i.src = `img/${n}.webp`; return i.decode().catch(() => {}); })]); for (const k in ARMS) new Image().src = `img/arm-${k}.webp`;
-    view = new View($('#game')); fight = view.scene; menu = new THREE.Scene(); track = new THREE.Scene(); runs = new RunView(track); F = [new Fighter('quibbo', new Quibbo(model = await readFigure(url)), menu), new Fighter('glubbok', new Glubbok(), menu), new Fighter('rukko', new Golem(), menu)]; fx = new FX(fight); rule = new CardFx(fight, fx); URL.revokeObjectURL(url); bar(1); for (const q of F) q.want1 = 1; if (!phone) place(other()).catch(() => {}); await sleep(50);
+    wipeEl.innerHTML = bands() + '<p>Drawing the arena</p>'; const [url] = await Promise.all([load('DecompressionStream' in self ? 'models/quibbo.pack' : 'models/quibbo.bin'), ...['Krakato', 'Mansalva'].map((n) => document.fonts.load(`20px ${n}`)), ...FIGHTERS.flatMap((w) => ['ok', 'hurt', 'tired', 'win'].map((s) => `${w}-${s}`)).map(picture), ...(phone ? [app.cards()] : [])]); for (const k in ARMS) new Image().src = `img/arm-${k}.webp`;
+    view = new View($('#game')); fight = view.scene; menu = new THREE.Scene(); track = new THREE.Scene(); runs = new RunView(track); F = [new Fighter('quibbo', new Quibbo(model = await readFigure(url)), menu), new Fighter('glubbok', new Glubbok(), menu), new Fighter('rukko', new Golem(), menu)]; fx = new FX(fight); rule = new CardFx(fight, fx); URL.revokeObjectURL(url); bar(1); for (const q of F) q.want1 = 1; if (!phone) place(other()).catch(() => {}).then(app.cards); await sleep(50);
     G.F = F; requestAnimationFrame(frame); { // a link to the room of a friend
       const code = clean(new URLSearchParams(location.search).get('room')); if (code) history.replaceState(null, '', location.pathname); app.wipe(() => { if (code.length === LONG && !phone) menus.join(code); else menus.title(); }); }
   } catch (e) { console.error(e); ui.innerHTML = `<div class="load"><h2 class="big">Krakato could not start</h2><p>Your browser needs WebGL 2. Try a new version of Chrome, Edge or Firefox.</p></div>`; }

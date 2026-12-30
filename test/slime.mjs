@@ -1,0 +1,10 @@
+// node test/slime.mjs : does the quick surface of Glubbok (build/slime.c) give exactly the same numbers as the one in js/slime.js?
+import { registerHooks } from 'node:module';
+registerHooks({ resolve: (s, c, next) => (s === 'three' ? { url: new URL('../vendor/three.module.min.js', import.meta.url).href, shortCircuit: true } : next(s, c)) });
+const { Glubbok, slow } = await import('../js/slime.js'), { SIZE, AT, pose } = await import('../js/pose.js'), { stance, state } = await import('../js/moves.js'); await new Promise((r) => setTimeout(r, 200));
+let s = 11, bad = 0; const R = () => (s = s * 16807 % 2147483647) / 2147483647, N = 150, look = (g) => g.parts.map((p) => [p.points, p.g.drawRange.count, p.pos.slice(0, p.points * 3), p.nor.slice(0, p.points * 3), p.a.slice(0, p.points * 4), p.idx.slice(0, p.g.drawRange.count)]);
+const P = Array.from({ length: N }, (_, i) => { const k = ['win', 'fly', 'throw', 'jump', 'lie', 'intro'].map((n) => state('glubbok', n)), a = k[i % 6], p = Float32Array.from(i % 5 ? a[Math.floor(R() * a.length)][1] : stance('glubbok')); for (let q = 0; q < SIZE; q++) p[q] += (R() - .5) * (q < AT.lh ? .1 : .05); if (i % 4 === 0) { p[AT.goo] = R(); p[AT.goo + 2] = R(); } if (i % 7 === 0) p[AT.goo + 1] = R(); return p; });
+const run = () => { const g = new Glubbok(); return P.map((p, i) => { if (i % 9 === 0) g.jolt = 1; g.o.position.y = i % 11 === 0 ? .5 : 0; g.apply(p, 1 / 60); return look(g); }); };
+if (slow()) { console.log('FAIL the quick one did not start'); process.exit(1); } let t = performance.now(); const A = run(), ta = performance.now() - t; slow(true); t = performance.now(); const B = run(), tb = performance.now() - t; void pose;
+A.forEach((a, i) => { if (!a.every((x, j) => x.every((y, k) => (typeof y === 'number' ? y === B[i][j][k] : y.length === B[i][j][k].length && y.every((v, n) => v === B[i][j][k][n]))))) { bad++; console.log('different: pose', i); } });
+console.log(bad ? `FAIL ${bad} of ${N}` : `ok, ${N} poses with ${A.reduce((n, a) => n + a.reduce((m, x) => m + x[0], 0), 0)} points are the same. ${(ta / N).toFixed(2)} ms for each instead of ${(tb / N).toFixed(2)}`); process.exit(bad ? 1 : 0);

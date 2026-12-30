@@ -1,0 +1,5 @@
+// node build/slime.mjs : makes js/slimecore.js out of build/slime.c (clang and wasm-ld)
+import { execFileSync as run } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const here = path.dirname(fileURLToPath(import.meta.url)), t = fs.mkdtempSync(path.join(os.tmpdir(), 'slime')), w = path.join(t, 'slime.wasm');
+run('clang', ['--target=wasm32', '-O3', '-msimd128', '-mnontrapping-fptoint', '-mbulk-memory', '-ffp-contract=off', '-fno-builtin', '-nostdlib', '-ffreestanding', '-Wl,--no-entry', '-Wl,--strip-all', '-Wl,-z,stack-size=65536', '-o', w, path.join(here, 'slime.c')], { stdio: 'inherit' });
+fs.writeFileSync(path.join(here, '../js/slimecore.js'), `// Made by build/slime.mjs out of build/slime.c, do not change it here: the surface of Glubbok for browsers with WebAssembly and SIMD.\nexport const CODE = '${fs.readFileSync(w).toString('base64')}';\n`); console.log(fs.statSync(w).size, 'bytes'); fs.rmSync(t, { recursive: true });

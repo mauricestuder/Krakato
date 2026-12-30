@@ -4,7 +4,7 @@ import { AT, pose, sample, mix } from './pose.js';
 import { act, state, stance } from './moves.js';
 import { PPM, SPRITES, sheet } from './runart.js';
 import { ROOMS, RUNNER, bagAt, flyAt, jetAt, liftAt, part, ring } from './run.js';
-import { AIR, DUO, Room, WALL, fetchPlace, mat, soft } from './stage.js';
+import { AIR, DUO, Room, WALL, empty, fetchPlace, mat, soft } from './stage.js';
 import { shader } from './fx.js';
 import { INK } from './pen.js';
 
@@ -15,7 +15,7 @@ const HIP = AT.hip, HR = AT.hr, CH = AT.ch, HD = AT.hd, LH = AT.lh, RH = AT.rh, 
 // ---- pictures ----
 const TEX = {}; const texOf = (name, theme) => (TEX[name + theme] ||= sheet(name, theme).map((c) => soft(new THREE.CanvasTexture(c)))), seam = (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
 // draws everything once before the run begins, a few at a time, so nothing stutters later
-export async function prepare(theme, r) { for (const n in SPRITES) if (!TEX[n + theme]) { for (const t of texOf(n, theme)) { if (/^ground(Top|Fill)$/.test(n)) seam(t); r.initTexture(t); } await new Promise((k) => setTimeout(k)); } }
+export async function prepare(theme, r) { for (const n in SPRITES) { const was = TEX[n + theme]; for (const t of texOf(n, theme)) { if (/^ground(Top|Fill)$/.test(n)) seam(t); r.initTexture(t); } if (!was) await new Promise((k) => setTimeout(k)); } }
 class Sprite {
   constructor(parent, name, theme, { z = -.3, order = 0, flip, frame = 0 } = {}) { this.s = SPRITES[name]; this.t = texOf(name, theme); this.m = new THREE.Mesh(PLANE, shader(this.t[0], { depth: 1 })); this.m.renderOrder = order; this.z = z; this.flip = flip; this.i = -1; this.turn = 0; this.k = [1, 1]; parent.add(this.m); this.frame(frame); }
   frame(i) { if (i === this.i) return; this.i = i; this.m.material.uniforms.map.value = this.t[i % this.t.length]; }
@@ -29,7 +29,7 @@ function strip(name, theme, x0, x1, y0, h, order) { const s = SPRITES[name], g =
 // ---- everything on the course ----
 const EDGE = .3;
 class Things {
-  constructor(scene, theme, I) { this.o = new THREE.Group(); scene.add(this.o); this.theme = theme; this.map = new Map(); this.tile = seam(soft(new THREE.Texture(I.floor))); }
+  constructor(scene, theme, I) { this.o = new THREE.Group(); scene.add(this.o); this.theme = theme; this.map = new Map(); this.tile = I.tile ||= seam(soft(new THREE.Texture(I.floor))); }
   make(o) {
     const T = this.theme, S = (n, q) => { const s = new Sprite(this.o, n, T, q); L.push(s); return s; }, L = [], x = o.x0, w = o.x1 - o.x0;
     if (o.k === 'ground') return this.ground(o, L); if (o.k === 'coin') S('coin', { order: 6, z: .25 }).at(o.x, o.y); if (o.k === 'hook') S('hook', { order: 5, z: -.6 }).at(o.x, o.y); if (o.k === 'gate') S('gate', { order: -4, z: -.9 }).at(o.x, o.y); if (o.k === 'check') S('check', { order: -3, z: -.6 }).at(o.x, o.y); if (o.k === 'jet') S('jet', { order: 7.5, z: .3 }).at(o.x, o.y);
@@ -70,7 +70,7 @@ class Things {
     if (o.k === 'flyer') { const [x, y] = flyAt(o, r.t + this.al); s.frame(Math.floor(t * 18) % 2); s.at(x, y + .25); return; }
     s.flip = o.dir > 0; s.frame(Math.floor(t * 6 + o.a) % 2); s.k = [1, 1 + Math.abs(Math.sin(t * 9 + o.a)) * .05]; s.at(o.x, o.y);
   }
-  clear() { for (const L of this.map.values()) L.forEach((s) => s.drop()); this.map.clear(); this.tile.dispose(); this.o.removeFromParent(); }
+  clear() { for (const L of this.map.values()) L.forEach((s) => s.drop()); this.map.clear(); this.o.removeFromParent(); }
 }
 
 // ---- the guards that run after you: a cloud of dust with caps in it ----
@@ -120,7 +120,9 @@ const pit = (S, name) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(70, 
 export class RunView {
   // keeps the rooms, everything else is new for every try
   constructor(scene) { this.scene = scene; this.back = {}; this.things = null; }
-  async open(theme, view) { const I = await fetchPlace(theme); await prepare(theme, view.r); const b = this.back[theme] ||= pit(new Room(this.scene, theme, I), theme); for (const k in this.back) this.back[k].o.visible = k === theme; this.now = b; this.theme = theme; }
+  async open(theme, view) { if (this.theme !== theme) this.free(theme); const I = await fetchPlace(theme); await prepare(theme, view.r); const b = this.back[theme] ||= pit(new Room(this.scene, theme, I), theme); for (const k in this.back) this.back[k].o.visible = k === theme; this.now = b; this.theme = theme; }
+  // the pictures of the rooms he has left go off the graphics card, it needs the space. If he comes back they go there again
+  free(theme) { for (const k in this.back) if (k !== theme) { empty(this.back[k]); this.back[k].I.tile?.dispose(); for (const n in SPRITES) TEX[n + k]?.forEach((t) => t.dispose()); } }
   start(r, F, view, fx) { this.end(); this.things = new Things(this.scene, this.theme, this.now.I); this.chase = new Chase(this.scene, this.theme); this.cheer = 0; this.rope = new Rope(this.scene); this.scene.add(F.o, fx.o); F.o.visible = true; F.reset(); F.foe = null; F.clip = null; F.fig.dry = false; F.fig.ride = .72; F.fig.hung = 0; F.fig.m.u.paint.value = 1; this.F = F; this.run = new Runner(F); this.cx = r.p.x + 2.4; this.cy = clamp(r.p.y - .3, 0, 2.6); this.t = 0; this.cam(r, view, 0, true); }
   cam(r, view, dt, snap) {
     const p = r.p, asp = view.cam.aspect, h = clamp(12.6 / asp, 6.9, 8.6), dead = r.over && r.over !== 'gate', ahead = Math.min(3, h * asp * .2) + (p.act?.k === 'roll' ? 1.4 : 0); this.cx = lerp(this.cx, dead ? this.cx : p.x + ahead * (p.face > 0 ? 1 : .35), snap ? 1 : 1 - Math.exp(-dt * (p.face > 0 ? 4.5 : 1.6))); const g = p.on || p.y > this.cy + 2.4 || p.y < this.cy ? clamp(p.y - .3, 0, 2.6) : this.cy; if (!dead) this.cy = lerp(this.cy, g, snap ? 1 : 1 - Math.exp(-dt * 3));
