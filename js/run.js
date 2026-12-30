@@ -86,7 +86,7 @@ export function copy(r) { const m = new Map(), o = r.o.map((q) => { if (FIX[q.k]
 const SAFE = 110; function lose(r, how, say) {
   const p = r.p; if (r.over || (r.safe && how !== 'pit')) return; if (r.lives <= 1) { r.lives = 0; r.over = how; say('die', { how }); return; }
   r.lives--; r.safe = SAFE; p.hang = null; say('hurt', { how });
-  if (how === 'pit') { const h = r.home || { x: r.x0, y: 0 }; p.x = h.x; p.y = h.y; p.vx = p.vy = 0; p.air = 99; p.buf = 0; p.act = null; p.low = false; p.h = RUNNER[r.who].tall; }
+  if (how === 'pit') { const h = r.home || { x: r.x0, y: 0 }; p.x = h.x; p.y = h.y; r.top = Math.min(r.top, h.x + RULES.back); p.vx = p.vy = 0; p.air = 99; p.buf = 0; p.act = null; p.low = false; p.h = RUNNER[r.who].tall; }
   else if (how !== 'caught') { p.vy = .1; p.vx = -.05 * p.face; p.on = null; p.air = 99; p.held = false; }
   if (r.chase !== null) r.chase = Math.min(r.chase, p.x - 7);
 }

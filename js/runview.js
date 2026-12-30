@@ -41,12 +41,12 @@ class Things {
   }
   ground(o, L) {
     const T = this.theme, g = new THREE.Group(), s = SPRITES.groundTop, up = s.h - (s.h - s.ay), over = s.h - s.ay, h = s.h; this.o.add(g); const top = strip('groundTop', T, o.x0, o.x1, o.y + over - h, h, 1), fill = strip('groundFill', T, o.x0, o.x1, o.y - 9, 9 + over - h + .01, .5); g.add(top, fill); void up;
-    { const W = o.x1 - o.x0, q = new THREE.PlaneGeometry(W, -WALL - .3), u = q.attributes.uv; for (let i = 0; i < 4; i++) { u.setX(i, (i % 2 ? o.x1 : o.x0) / 10); u.setY(i, i < 2 ? .975 : .975 - (-WALL - .3) / 8); } const m = new THREE.Mesh(q, mat(this.tile)); m.rotation.x = -Math.PI / 2; m.position.set((o.x0 + o.x1) / 2, o.y + .01, (WALL - .3) / 2); m.renderOrder = -6; g.add(m);
+    { const W = o.x1 - o.x0, q = new THREE.PlaneGeometry(W, -WALL - .3), u = q.attributes.uv; for (let i = 0; i < 4; i++) { u.setX(i, (i % 2 ? o.x1 : o.x0) / 10); u.setY(i, i < 2 ? .975 : .975 - (-WALL - .3) / 8); } const m = new THREE.Mesh(q, mat(this.tile)); m.rotation.x = -Math.PI / 2; m.position.set((o.x0 + o.x1) / 2, o.y + .01, (WALL - .3) / 2); m.renderOrder = -6; g.add(m); g.userData.q = q;
       // the back of a higher or lower floor is dark, so the edge can be seen
       if (o.y > .1) { const b = new THREE.Mesh(PLANE, new THREE.MeshBasicMaterial({ color: AIR[T], depthWrite: false })); b.scale.set(W, o.y + 4, 1); b.position.set((o.x0 + o.x1) / 2, (o.y - 4) / 2, WALL + .02); b.renderOrder = -8; g.add(b); } }
     // the ends. Later pieces of floor lie next to this one only if they are higher or lower
     for (const e of [0, 1]) for (const i of [0, 1]) { const q = new Sprite(g, 'groundEnd', T, { order: 1.5, z: -.31, flip: !!e, frame: i }); q.at(e ? o.x1 : o.x0, o.y - i * 1); }
-    L.push({ drop() { top.geometry.dispose(); fill.geometry.dispose(); g.traverse((m) => m.material?.dispose()); g.removeFromParent(); } }); L.x1 = o.x1; return L;
+    L.push({ drop() { g.userData.q?.dispose(); top.geometry.dispose(); fill.geometry.dispose(); g.traverse((m) => m.material?.dispose()); g.removeFromParent(); } }); L.x1 = o.x1; return L;
   }
   // lit: the ring that the tongue can reach now
   update(r, t, dt, fx, lit, cx, wide) {

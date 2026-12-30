@@ -43,11 +43,12 @@ export const clean = (t) => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, 
 let lib; const library = () => (lib ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/peerjs.min.js'; s.onload = ok; s.onerror = () => { lib = null; s.remove(); no(new Error('net')); }; document.head.append(s); }));
 // PeerJS only introduces the two browsers to each other, then they talk directly. on: { ready, open, data, close, error(why) }. Gives { send, close }
 export async function peerLink(host, code, on, opt = {}) {
-  await library(); let c = null, dead = false; const peer = host ? new Peer(ID + code, { debug: 0, ...opt }) : new Peer({ debug: 0, ...opt }), fail = (why) => { if (dead || c) return; on.error(why); };
+  await library(); let c = null, dead = false, up = false, down = 0; const peer = host ? new Peer(ID + code, { debug: 0, ...opt }) : new Peer({ debug: 0, ...opt }), fail = (why) => { if (dead || c) return; on.error(why); };
   const take = (q) => { q.on('open', () => { if (dead) return q.close(); if (c) { q.send({ k: 'full' }); setTimeout(() => q.close(), 800); return; } c = q; on.open(); }); q.on('data', (m) => { if (q === c && !dead) on.data(m); }); q.on('close', () => { if (q === c && !dead) on.close(); }); };
-  peer.on('open', () => { if (dead) return; if (host) on.ready(); else if (!c) { take(peer.connect(ID + code, { reliable: false, serialization: 'json' })); setTimeout(() => fail('net'), 20000); } });
+  peer.on('open', () => { if (dead) return; down = 0; if (host) { if (!up) on.ready(); up = true; } else if (!c) { take(peer.connect(ID + code, { reliable: false, serialization: 'json' })); setTimeout(() => fail('net'), 20000); } });
   peer.on('connection', (q) => (host ? take(q) : q.close())); peer.on('disconnected', () => { if (!dead && !c && !peer.destroyed) setTimeout(() => { if (!dead && !c && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500); });
-  peer.on('error', (e) => fail(e.type === 'unavailable-id' ? 'used' : e.type === 'peer-unavailable' ? 'none' : 'net'));
+  // an open room survives a short break of the line to the server (it tries again for a minute), and a guest who gives up while connecting
+  peer.on('error', (e) => { if (up && (e.type === 'peer-unavailable' || !peer.destroyed && performance.now() - (down ||= performance.now()) < 60000)) return; fail(e.type === 'unavailable-id' ? 'used' : e.type === 'peer-unavailable' ? 'none' : 'net'); });
   return { send: (m) => { if (c?.open) c.send(m); }, close: () => { dead = true; peer.destroy(); } };
 }
 

@@ -114,4 +114,4 @@ export class Brain {
   }
 }
 // stands still and only blocks if asked to, for practice
-export class Dummy { constructor(i, how = 'stand') { this.i = i; this.how = how; } act(f) { const me = f.p[this.i]; return { x: this.how === 'block' || this.how === 'low' ? -me.face * (Math.abs(me.x) < 4.5 || Math.sign(me.x) === me.face ? 1 : 1) : 0, y: this.how === 'crouch' || this.how === 'low' ? -1 : this.how === 'jump' && f.t % 50 === 0 ? 1 : 0, press: [] }; } }
+export class Dummy { constructor(i, how = 'stand') { this.i = i; this.how = how; } act(f) { const me = f.p[this.i], hot = ['attack', 'airhit'].includes(f.p[1 - this.i].st); /* back is block: only when a blow comes, or he would walk away */ return { x: hot && (this.how === 'block' || this.how === 'low') ? -me.face : 0, y: this.how === 'crouch' || this.how === 'low' ? -1 : this.how === 'jump' && f.t % 50 === 0 ? 1 : 0, press: [] }; } }

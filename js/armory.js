@@ -104,10 +104,10 @@ const FIST = { quibbo: .085, glubbok: .13, rukko: .17 }, BIG = { quibbo: 1, glub
 const d = V(), n = V(), x = V(), bas = new THREE.Matrix4(), q = new THREE.Quaternion(), UP = V(0, 1, 0);
 // the weapon in the right hand of a fighter
 export class Held {
-  constructor(F, id) { this.F = F; this.id = id; this.A = ARMS[id]; this.w = new Weapon(id, F.fig.o); this.a0 = this.a1 = 62; this.l0 = this.l1 = 0; this.u0 = this.u1 = 0; this.up = 0; this.at = V(); this.tip = V(); this.big = BIG[F.who]; this.w.o.scale.setScalar(this.big / F.fig.o.scale.y); this.key = ''; }
+  constructor(F, id) { this.F = F; this.id = id; this.A = ARMS[id]; this.w = new Weapon(id, F.fig.o); this.a0 = this.a1 = 62; this.l0 = this.l1 = 0; this.u0 = this.u1 = 0; this.up = 0; this.at = V(); this.tip = V(); this.big = BIG[F.who]; this.w.o.scale.setScalar(this.big / F.fig.o.scale.y); this.key = ''; this.sunk = false; }
   // one step of the fight: which way it points now
   step(p, f) {
-    const A = this.A, st = p.st, b = blowOf(p), t0 = this.F.t; this.a0 = this.a1; this.l0 = this.l1; this.u0 = this.u1; let want = 62 + Math.sin(t0 * 2.2) * 3, k = .24, long = 0, open = 0, hand = 0;
+    const A = this.A, st = p.st, b = blowOf(p), t0 = this.F.t; this.a0 = this.a1; this.l0 = this.l1; this.u0 = this.u1; let want = 62 + Math.sin(t0 * 2.2) * 3, k = .24, long = 0, open = 0, hand = 0; this.sunk = ['lie', 'ko', 'rise', 'fly'].includes(st) || !!b && !b.arm;        // the slime swallows it while he is a puddle, not while he only crouches
     if (b?.arm && (st === 'attack' || st === 'airhit')) {
       const t = p.t < b.s ? p.t / b.s - 1 : p.t < b.s + b.a ? (p.t - b.s) / b.a : 1 + (p.t - b.s - b.a) / Math.max(1, b.r), hit = AIM[b.id], up = b.id === 'chp', back = A.poke ? hit + (up ? -24 : 14) : up ? hit - 140 : hit + 128, key = b.id + '|' + p.n; if (key !== this.key) { this.key = key; this.from = this.a1; }
       want = t < -.45 ? this.from + (back - this.from) * sm(-1, -.45, t) : t < 0 ? back + (hit - back) * ((t + .45) / .45) ** 1.7 : t < 1 ? hit + (A.poke ? 0 : up ? 30 : -22) * t : hit + (A.poke ? 0 : up ? 30 : -22) + (62 - hit) * sm(1, 2, t); k = 1; const m = A.more?.[b.id] || 0; if (m) long = m * (t < -.12 ? 0 : t < 0 ? (t + .12) / .12 : t < .8 ? 1 : 1 - sm(.8, 1.7, t));
@@ -119,9 +119,9 @@ export class Held {
   }
   // al: between the last two steps
   draw(al) {
-    const F = this.F, r = F.fig.rig, o = this.w.o, P = F.show, gone = P[AT.goo + 1] > .45; o.visible = !this.off && !gone; if (!o.visible) return; const z = F.fig.o.scale.y;
+    const F = this.F, r = F.fig.rig, o = this.w.o, P = F.show, gone = P[AT.goo + 1] > .45 && this.sunk; o.visible = !this.off && !gone; if (!o.visible) return; const z = F.fig.o.scale.y;
     d.copy(r.L.R.hd).applyQuaternion(r.w.handR); this.at.copy(r.p.handR).addScaledVector(d, FIST[F.who] * (r.s.handR || 1)); o.position.copy(this.at); let a = this.a0 + (this.a1 - this.a0) * al; const len = this.w.tip * this.big / z, floor = (.07 - F.fig.o.position.y) / z, low = Math.asin(clamp((floor - this.at.y) / len, -1, 1)) * 180 / PI; if (a < 90 && a < low) a = low; else if (a > 90 && 180 - a < low) a = 180 - low;
-    if (o.position.y < floor) o.position.y = floor; const w = a * PI / 180; d.set(0, Math.sin(w), Math.cos(w)); n.set(-1, 0, 0); x.crossVectors(d, n); o.quaternion.setFromRotationMatrix(bas.makeBasis(x, d, n)); o.quaternion.multiply(q.setFromAxisAngle(UP, (TWIST[this.id] || 0) * PI / 180)); this.w.long(this.l0 + (this.l1 - this.l0) * al); this.w.open(this.u0 + (this.u1 - this.u0) * al);
+    const lift = P[AT.goo + 1] > .45 ? .3 / z : 0; if (o.position.y < floor + lift) o.position.y = floor + lift; const w = a * PI / 180; d.set(0, Math.sin(w), Math.cos(w)); n.set(-1, 0, 0); x.crossVectors(d, n); o.quaternion.setFromRotationMatrix(bas.makeBasis(x, d, n)); o.quaternion.multiply(q.setFromAxisAngle(UP, (TWIST[this.id] || 0) * PI / 180)); this.w.long(this.l0 + (this.l1 - this.l0) * al); this.w.open(this.u0 + (this.u1 - this.u0) * al);
   }
   // where the end of it is in the world
   end(out) { const o = this.w.o; o.updateWorldMatrix(true, false); return out.set(0, this.w.tip * .92, 0).applyMatrix4(o.matrixWorld); }

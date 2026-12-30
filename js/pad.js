@@ -19,7 +19,7 @@ function held(g, old) {
 }
 // looks once in every picture. turn(code, on, quiet): something was pressed or let go. quiet: only remember that it is held
 export function look(turn, quiet) {
-  last = turn;  let all; try { all = navigator.getGamepads?.() || []; } catch { return; }
+  last = turn; let all; try { all = navigator.getGamepads?.() || []; } catch { return; }
   for (const g of all) {
     if (!g?.connected) continue; const old = was.get(g.index) || new Set(), now = held(g, old); was.set(g.index, now);
     for (const c of now) if (!old.has(c) && !also(c, g.index)) { if (quiet) { turn(c, true, true); continue; } if (used !== g.index || !pad.on) { used = g.index; const n = g.id.toLowerCase(), k = /054c|sony|dual(shock|sense)|playstation/.test(n) ? 'sony' : /057e|nintendo|joy-con|pro controller/.test(n) ? 'nintendo' : 'xbox'; if (k !== kind) { kind = k; if (pad.on) pad.change(); } use(true); } turn(c, true); }

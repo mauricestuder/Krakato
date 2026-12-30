@@ -77,7 +77,7 @@ const old = (p) => Math.min(6, Math.max(0, (p.same || 0) - 2));
 const fill = (f, p, n) => { p.power = Math.min(1, p.power + n * (f.C.fill || 1)); if (p.power >= 1 && !p.full) { p.full = true; ev(f, 'full', { i: p.i, x: p.x }); } };
 function hurt(f, a, v, b, o = {}) {
   const sup = a.mv?.rank === 5; if (sup && a.base < 0) a.base = v.taken;        // all hits of a super move count as one step of the combo
-  const k = sup ? Math.max(.6, pow(R.scale, a.base)) : Math.max(R.scaleMin, pow(R.scale, v.taken)), counter = !o.throw && (v.st === 'attack' || v.st === 'airhit') && v.t < (blowOf(v) ? blowOf(v).s + blowOf(v).a + blowOf(v).r : 0), dmg = Math.max(1, (b.dmg + (v.y > 0 ? b.air || 0 : 0)) * a.pow * k * (counter ? R.counter : 1) * pow(R.stale, old(a)) * (b.at === 'head' && f.C.head || 1));
+  const k = sup ? Math.max(.6, pow(R.scale, a.base)) : Math.max(R.scaleMin, pow(R.scale, v.taken)), counter = !o.throw && (v.st === 'attack' || v.st === 'airhit') && v.t < (blowOf(v) ? blowOf(v).s + blowOf(v).a + blowOf(v).r : 0), dmg = Math.max(1, (b.dmg + (v.y > 0 ? b.air || 0 : 0)) * a.pow * k * (counter ? R.counter : 1) * pow(R.stale, old(a)) * (f.C.head && (b.at === 'head' || a.y > 0 && a.y + (b.y[0] + b.y[1]) / 2 > bodyBox(v).y1 - .6) ? f.C.head : 1));
   if (!v.taken) v.tugged = 0; if (b.pull && v.tugged) b = { ...b, pull: 0, down: 1, push: .08 }; if (b.pull) v.tugged = 1;        // the tongue pulls only once in a combo
   v.hp = Math.max(f.opt.train ? 1 : 0, v.hp - dmg); const life = b.life || f.C.life; if (life && a.hp > 0) { a.hp = Math.min(a.max, a.hp + dmg * life); ev(f, 'life', { i: a.i, x: v.x, y: v.y + 1.1 }); } v.taken++; v.dirty = true; a.combo++; a.stats.hits++; a.stats.dmg += dmg; a.stats.best = Math.max(a.stats.best, a.combo); if (!sup) fill(f, a, dmg * R.deal * (b.fill || 1)); fill(f, v, dmg * R.take);
   const flat = isFlat(v), low = v.low && grounded(v); v.mv = null; v.block = v.guard = false; v.at = b.at; v.heavy = b.w; v.t = 0; v.hitN++; v.pull = 0; const back = a.face, wall = Math.abs(v.x) > f.wall - .05 && Math.sign(v.x) === back; v.vx = back * b.push; if (wall) a.vx = -back * b.push * .9;
@@ -104,7 +104,7 @@ function strike(f, a, v) {
   if (b.grab) { if (flying || v.firm > 0 || isFlat(v) || ['hit', 'blocked', 'fly', 'air', 'airhit'].includes(v.st)) return; a.hitSeg = a.seg; startThrow(f, a, v, b); return; }
   a.hitSeg = a.seg; a.touch = 1;
   if (guards(v, b)) {
-    v.st = 'blocked'; v.t = 0; v.stun = Math.max(4, b.stunB); v.heavy = b.w; v.guard = true; v.vx = a.face * b.push * .9; if (Math.abs(v.x) > f.wall - .05) a.vx = -a.face * b.push * .9; if (v.A?.shield) { v.vx *= .4; a.vx = -a.face * .11; } const chip = v.A?.shield ? 0 : a.mv.rank >= 4 ? b.dmg * R.chip * (a.mv.rank - 3) : 0; fill(f, v, R.guard * (a.mv.rank === 5 ? .5 : 1)); if (a.mv.rank < 5) fill(f, a, R.guard * .6); if (chip && !f.opt.train) { v.hp = Math.max(Math.min(1, v.hp), v.hp - chip); v.dirty = true; }
+    v.st = 'blocked'; v.t = 0; v.stun = Math.max(4, b.stunB); v.heavy = b.w; v.guard = true; v.vx = a.face * b.push * .9; if (Math.abs(v.x) > f.wall - .05) a.vx = -a.face * b.push * .9; if (v.A?.shield) { v.vx *= .4; if (Math.abs(a.x - v.x) < 2.6) a.vx = -a.face * .11; } const chip = v.A?.shield ? 0 : a.mv.rank >= 4 ? b.dmg * R.chip * (a.mv.rank - 3) : 0; fill(f, v, R.guard * (a.mv.rank === 5 ? .5 : 1)); if (a.mv.rank < 5) fill(f, a, R.guard * .6); if (chip && !f.opt.train) { v.hp = Math.max(Math.min(1, v.hp), v.hp - chip); v.dirty = true; }
     v.stats.blocks++; f.stop = b.stop || (b.w > 1 ? 7 : 4); ev(f, 'block', { i: v.i, w: b.w, x: v.x - a.face * .42, y: Math.min(v.y + top(v) * .8, a.y + (b.y[0] + b.y[1]) / 2) }); return;
   }
   hurt(f, a, v, b);
@@ -181,7 +181,7 @@ const bulk = (p) => (!p.d.bulk ? 0 : p.st === 'attack' && p.mv?.rank === 5 && (p
 function fence(f) {
   const [a, b] = f.p, W = f.wall; for (const p of f.p) p.x = Math.max(-W, Math.min(W, p.x));
   const out = ['throw', 'thrown', 'ko', 'lie']; if (out.includes(a.st) || out.includes(b.st) || Math.abs(a.y - b.y) > 1.15) return; const thin = isFlat(a) || isFlat(b), dx = b.x - a.x, min = thin ? .7 : rides(a) || rides(b) ? .88 : R.push * 2 + bulk(a) + bulk(b), over = min - Math.abs(dx);
-  if (over > 0) { const s = Math.sign(dx) || (a.face > 0 ? 1 : -1), k = Math.min(1, .35 + over); a.x -= s * over / 2 * k; b.x += s * over / 2 * k; for (const [p, o] of [[a, b], [b, a]]) { if (p.x > W) { o.x -= p.x - W; p.x = W; } if (p.x < -W) { o.x += -W - p.x; p.x = -W; } } }
+  if (over > 0) { const s = Math.sign(dx) || (a.face > 0 ? 1 : -1), k = Math.min(1, .35 + over); const go = Math.min(over * k, .16) / 2; a.x -= s * go; b.x += s * go; for (const [p, o] of [[a, b], [b, a]]) { if (p.x > W) { o.x -= p.x - W; p.x = W; } if (p.x < -W) { o.x += -W - p.x; p.x = -W; } } }
 }
 // has somebody won the whole fight? -1: not yet
 export const winner = (f) => { const [a, b] = f.p; if (a.wins >= f.need && b.wins >= f.need) return a.wins > b.wins ? 0 : b.wins > a.wins ? 1 : -1; return a.wins >= f.need ? 0 : b.wins >= f.need ? 1 : -1; };
