@@ -3,10 +3,10 @@ import * as THREE from 'three';
 import { AT, SIZE, mix, pose, sample } from './pose.js';
 import { act, state, stance, lowPose, M } from './moves.js';
 import { FIGHTERS, RULE as R, MOVES, LIMB } from './data.js';
-import { blowOf, THROW } from './sim.js';
+import { blowOf, THROW, throwOf } from './sim.js';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const HIP = AT.hip, HR = AT.hr, CH = AT.ch, HD = AT.hd, LH = AT.lh, RH = AT.rh, LF = AT.lf, RF = AT.rf, ALL = AT.all, FACE = AT.face, TO = AT.tongue;
-const name0 = (n) => (['puddle', 'geyser', 'roll'].includes(n) ? 'dsp' : n === 'splash' || /^su\d$/.test(n) ? 'su' : n);
+const name0 = (n) => (['puddle', 'geyser', 'roll', 'limp', 'yank'].includes(n) ? 'dsp' : ['splash', 'big'].includes(n) || /^su\d$/.test(n) ? 'su' : n);
 // the same angle, but not more than half a turn away from another one: -360 and 0 look the same, so there must be no turning between them
 const near = (a, to) => a - Math.round((a - to) / 360) * 360;
 const TURN = 72, SIDE = 86;     // degrees: how far the figure is turned from the viewer, standing and while hitting
@@ -16,9 +16,10 @@ const SHAPE = {
   quibbo: [['hips', 'chest', .15], ['chest', 'head', .14], ['head', 'snout', .08], ['legL', 'shinL', .12], ['shinL', 'footL', .09], ['legR', 'shinR', .12], ['shinR', 'footR', .09]],
   glubbok: [['hips', 'chest', .19], ['chest', 'head', .19], ['legL', 'shinL', .15], ['shinL', 'footL', .14], ['legR', 'shinR', .15], ['shinR', 'footR', .14]],
   rukko: [['hips', 'chest', .27], ['chest', 'head', .25], ['legL', 'shinL', .17], ['shinL', 'footL', .16], ['legR', 'shinR', .17], ['shinR', 'footR', .16]],
+  twizzy: [['hips', 'chest', .15], ['chest', 'head', .13], ['legL', 'shinL', .08], ['shinL', 'footL', .07], ['legR', 'shinR', .08], ['shinR', 'footR', .07]],
 };
 // how big their hands and feet are, and how they walk: how far a foot swings, how far one step is, how high the foot and the heel go
-const HANDS = { quibbo: [.19, .20], glubbok: [.19, .20], rukko: [.26, .23] }, WALK = { quibbo: [.14, .66, .08, 14], glubbok: [.11, .56, .035, 0], rukko: [.12, .60, .07, 6] };
+const HANDS = { quibbo: [.19, .20], glubbok: [.19, .20], rukko: [.26, .23], twizzy: [.18, .16] }, WALK = { quibbo: [.14, .66, .08, 14], glubbok: [.11, .56, .035, 0], rukko: [.12, .60, .07, 6], twizzy: [.17, .72, .10, 16] };
 const NOSE = new THREE.Vector3(0, .09, .27), va = new THREE.Vector3(), vb = new THREE.Vector3();
 
 export class Fighter {
@@ -34,6 +35,8 @@ export class Fighter {
     const t = this.t, b = Math.sin(t * (2.2 + tired * 2.4)); P.set(stance(this.who));
     if (this.slime) { const k = Math.sin(t * 2.1); P[HIP + 1] += k * .014; P[LH + 1] += Math.sin(t * 2.1 + .6) * .03; P[LH] += Math.sin(t * 1.3) * .02; P[RH + 1] += Math.sin(t * 2.1 + 1.2) * .03; P[RH + 2] += Math.sin(t * 1.1) * .02; P[HD + 2] += Math.sin(t * 1.05) * 3; P[CH + 1] += b * 1.6 + tired * 5; }
     else if (this.kind === 2) { const k = Math.sin(t * 1.5); P[HIP + 1] += k * .010; P[CH + 1] += Math.sin(t * 1.5 + .4) * 1.8 + tired * 6; P[LH + 1] += Math.sin(t * 1.5 + .7) * .022; P[RH + 1] += Math.sin(t * 1.5 + 1) * .022; P[LH] += Math.sin(t * .75) * .015; P[HD] += Math.sin(t * .6) * 4; P[HD + 1] -= k * 1.2; }
+    // hangs on his strings: everything swings a little later than the rest, and now and then the head clicks into another place
+    else if (this.kind === 3) { const k = Math.sin(t * 1.9), n = Math.floor(t / 2.3), u = Math.min(1, (t / 2.3 - n) * 16), H = (i) => [0, 24, -13, 8, -4, 30][((i * 7 + 3) % 6 + 6) % 6], tilt = H(n - 1) + (H(n) - H(n - 1)) * u; P[HIP + 1] += k * .018 - .006; P[HIP] += Math.sin(t * .95) * .02; P[CH + 1] += Math.sin(t * 1.9 - .5) * 2 + tired * 9; P[LH + 1] += Math.sin(t * 1.9 - .7) * .035; P[LH] += Math.sin(t * 1.2) * .025; P[RH + 1] += Math.sin(t * 1.9 - 1) * .035; P[RH + 2] += Math.sin(t * 1.1) * .03; P[AT.wrist] += Math.sin(t * 1.9 - 1.4) * 9; P[AT.wrist + 1] += Math.sin(t * 1.9 - 1.7) * 9; P[HD + 2] += tilt * .8; P[HD + 1] += tired * 10; P[FACE + 2] += Math.max(0, Math.sin(t * .7)) ** 30 * .5; }
     else { const k = Math.sin(t * 3.4); P[HIP + 1] += k * .012 - .004; P[HIP] += Math.sin(t * 1.7) * .012; P[LH + 1] += Math.sin(t * 3.4 + .5) * .014; P[LH] += Math.sin(t * 1.7) * .02; P[RH + 1] += Math.sin(t * 3.4 + .9) * .01; P[CH + 1] += b * 1.4 + tired * 4; P[HD + 1] -= b * .8; P[LF + 3] += Math.max(0, Math.sin(t * 1.7)) ** 5 * 12; }
     P[FACE] = tired > .72 ? .22 : 0;
   }
@@ -51,10 +54,15 @@ export class Fighter {
     if (st === 'fly') { if (this.key !== 'fly' + p.hitN) this.v0 = Math.max(.05, p.vy); this.to('fly' + p.hitN, 2.5); S('fly', p.juggle >= 9 ? .97 : (this.v0 - p.vy) / (2 * this.v0)); return; }
     if (st === 'lie' || st === 'ko') { this.to('lie', 2); S('lie', p.t / 34); if (st === 'ko') P[FACE] = 1; return; }
     if (st === 'rise') { this.to('rise', 3); S('rise', p.t / R.rise); return; }
-    if (st === 'throw') { this.to('throw', 3); S('throw', p.t / THROW[w].len); this.want = SIDE; return; }
+    if (st === 'throw') { this.to('throw', 3); S(p.hung ? 'hang' : 'throw', p.t / throwOf(p).len); this.want = SIDE; return; }
+    // on the strings of the big cross: up, dance, and down onto the floor
+    if (st === 'thrown' && o.hung) {
+      const t = o.t, up = sm(4, 20, t), down = clamp((t - 94) / 10) ** 2; this.to('hung', 5); S('dance', clamp((t - 22) / 60)); this.off[1] = (.42 * up + Math.abs(Math.sin((t - 22) / 15 * Math.PI)) * .14 * up * (1 - sm(80, 88, t)) + .5 * sm(82, 93, t)) * (1 - down); P[FACE] = Math.max(P[FACE], .6);
+      if (down && !this.slime) { const l = state(w, 'lie')[0][1]; for (let i = 0; i < ALL; i++) P[i] += (l[i] - P[i]) * down * .8; P[ALL] = -80 * down; P[ALL + 3] = l[ALL + 3] * down; } return;
+    }
     if (st === 'thrown') {
       const T = THROW[o.who], u = clamp(o.t / T.at), up = sm(.24, .62, u), down = clamp((u - .72) / .28) ** 1.5; this.to('thrown', 4); S('thrown', 1);
-      const lift = o.who === 'rukko' ? 1.9 : 1.62, l = this.slime ? null : state(w, 'lie')[0][1]; this.off[1] = lift * up * (1 - down);
+      const lift = { rukko: 1.9, twizzy: 1.78 }[o.who] || 1.62, l = this.slime ? null : state(w, 'lie')[0][1]; this.off[1] = lift * up * (1 - down);
       // all lift them over the head. The slime and the golem slam them down in front, the frog flings them forward
       const out = o.who !== 'quibbo' ? down : clamp((u - .70) / .30) ** .8; this.off[0] = o.face * (-.82 * up * (1 - out) + (T.x - 1) * out);
       if (l) { const k = Math.max(up, down); for (let i = 0; i < ALL; i++) P[i] += (l[i] - P[i]) * k * .75; P[ALL] = -86 * up; P[ALL + 3] = l[ALL + 3] * k; } else { P[AT.goo + 1] = Math.max(P[AT.goo + 1], up); P[AT.goo + 2] *= 1 - up; P[AT.goo + 3] *= 1 - up; }

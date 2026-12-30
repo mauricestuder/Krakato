@@ -3,9 +3,10 @@
 import { NONE, canAct } from './sim.js';
 // c: crouching, j: in the air, d: down and special. From easy to hard
 export const COMBOS = {
-  quibbo: [['Quick hands', 'lp lp'], ['One, two, three', 'lp mp hp'], ['Kick and lick', 'hk sp'], ['Legs only', 'lk mk hk'], ['From below', 'cmp hk sp'], ['Leap in', 'jhp cmp hk'], ['Frog concert', 'cmp hk su'], ['The long way', 'lp lp mp hk sp'], ['Pond hopper', 'jhp mk hp sp'], ['All of it', 'jhp lp mp hk sp su']],
-  glubbok: [['Sticky fingers', 'lp lp'], ['One, two, three', 'lp mp hp'], ['Long goodbye', 'hp sp'], ['Drop and lift', 'jhp chp'], ['Push the slime', 'mk hp sp'], ['Now you see me', 'hp dsp'], ['Wet floor', 'mk hp su'], ['Slow and steady', 'lp lp mk hp sp'], ['Falling blob', 'jhp mk hp sp'], ['All of it', 'jhp lp mk hp su']],
+  quibbo: [['Quick hands', 'lp lp'], ['One, two, three', 'lp mp hp'], ['Kick and lick', 'hk sp'], ['Legs only', 'lk mk hk'], ['From below', 'cmp hk sp'], ['Leap in', 'jhp mk hk'], ['Frog concert', 'cmp hp su'], ['The long way', 'lp lp mp hk sp'], ['Pond hopper', 'jhp mk hp sp'], ['All of it', 'jhp lp mp hk sp su']],
+  glubbok: [['Sticky fingers', 'lp lp'], ['One, two, three', 'lp mp hp'], ['Long goodbye', 'hp sp'], ['Drop and lift', 'jhp chp'], ['Push the slime', 'mk hp sp'], ['Now you see me', 'chp dsp'], ['Wet floor', 'mk hp su'], ['Slow and steady', 'lp lp mk hp sp'], ['Falling blob', 'jhp mk hp sp'], ['All of it', 'jhp mk hp su']],
   rukko: [['Knock knock', 'lp lp'], ['Trip hazard', 'mp chk'], ['One, two, three', 'lp mp hp'], ['Rockfall', 'jhk mp'], ['Let it roll', 'hp dsp'], ['Heavy news', 'hp su'], ['Down to earth', 'jhk cmk chk'], ['Avalanche', 'jmp lp mp hp'], ['Rolling stone', 'lp cmk hp dsp'], ['All of it', 'jhk clk cmk hp su']],
+  twizzy: [['Knock knock', 'lp lp'], ['One, two, three', 'lp mp hp'], ['Loose legs', 'lk mk hk'], ['Pull the string', 'chp dsp'], ['Trip the guest', 'cmk chk'], ['From above', 'jhp mk hk'], ['Curtain up', 'cmp hp su'], ['Puppet show', 'jhk mk hp'], ['Long arms', 'lp lp mp hk'], ['All of it', 'jhp mk hp su']],
 };
 export const steps = (c) => c[1].split(' ');
 const NAME = { l: 'light', m: 'medium', h: 'heavy', p: 'punch', k: 'kick' };

@@ -10,12 +10,14 @@ export const LIMB = {
   quibbo: { lp: 'handL', mp: 'handR', hp: 'handR', lk: 'footL', mk: 'footL', hk: 'footR', clp: 'handL', cmp: 'handR', chp: 'handR', clk: 'footL', cmk: 'footR', chk: 'footR', jlp: 'handL', jmp: 'handR', jhp: 'handR', jlk: 'footR', jmk: 'footL', jhk: 'footR', th: 'handL', sp: 'tongue', dsp: 'footR', su1: 'footL', su2: 'footL', su3: 'footL', su4: 'handR', su5: 'footL', su6: 'footR' },
   glubbok: { lp: 'handL', mp: 'handR', hp: 'handR', lk: 'footL', mk: 'footR', hk: 'footR', clp: 'handL', cmp: 'handR', chp: 'handR', clk: 'footR', cmk: 'footR', chk: 'footR', jlp: 'handL', jmp: 'handR', jhp: 'handR', jlk: 'footR', jmk: 'footR', jhk: 'ball', th: 'handL', sp: 'handR', puddle: 'none', geyser: 'handR', splash: 'handR' },
   rukko: { lp: 'handL', mp: 'handR', hp: 'handR', lk: 'footL', mk: 'footR', hk: 'footR', clp: 'handL', cmp: 'handR', chp: 'handR', clk: 'footL', cmk: 'footR', chk: 'footR', jlp: 'handL', jmp: 'handR', jhp: 'handL', jlk: 'footR', jmk: 'footL', jhk: 'footR', th: 'handL', sp: 'rock', roll: 'ball', su1: 'handL', su2: 'handR', su3: 'handR' },
+  twizzy: { lp: 'handL', mp: 'handR', hp: 'handR', lk: 'footL', mk: 'footR', hk: 'footR', clp: 'handL', cmp: 'handR', chp: 'handR', clk: 'footL', cmk: 'footR', chk: 'footR', jlp: 'handL', jmp: 'handR', jhp: 'handR', jlk: 'footR', jmk: 'footL', jhk: 'footR', th: 'handL', sp: 'loop', limp: 'none', yank: 'footR', big: 'cross' },
 };
 
 // A blow: s(tart), a(ctive), r(ecovery), dmg. gives: advantage when it was blocked (negative: you can be punished), plus: advantage when it hit,
 // push: how far they slide, go: how far you move forward. low / over: only a low / a standing block helps. down: knocks over, up: throws into the air,
 // pull: drags them close, air: extra damage against somebody in the air, flat: while this lasts only low attacks hit you, hop: how high you leave the floor, safe: nothing can hit you for so long, w: how heavy it feels (1 to 3)
 // ride: moves while it can hit, and stops at the enemy. drop: a thing that is thrown starts so much higher
+// snare: a loop is laid on the floor so far in front (SNARE says what it does). hung: lifted on strings where the shadow is: it follows them until so many steps before
 // Only for super moves: wait: the enemy and the clock stand still for so long, stop: how long both hang after a hit. A wave: starts at from, runs so far every step, is tail long. A thrown stone is a short wave
 const blow = (s, a, r, dmg, o = {}) => ({ s, a, r, dmg, stun: a + r + (o.plus ?? 3), stunB: a + r + (o.gives ?? -2), push: o.push ?? (dmg <= 5 ? .028 : .05), go: o.go || 0, w: o.w ?? (dmg > 10 ? 3 : dmg > 5 ? 2 : 1), ...o });
 const mv = (seq, o = {}) => ({ seq: Array.isArray(seq) ? seq : [seq], ...o });
@@ -73,7 +75,28 @@ export const WHO = {
       su: mv([blow(38, 4, 8, 9, { wait: 28, safe: 39, stun: 36, stunB: 36, push: .02, go: .9, w: 3, stop: 12, y: [.6, 1.5], act: 'su1' }), blow(14, 4, 8, 10, { stun: 46, stunB: 46, push: .015, go: .34, w: 3, stop: 13, y: [.6, 1.5], act: 'su2' }), blow(25, 8, 46, 20, { up: .22, gives: -34, push: .05, go: .34, w: 3, stop: 24, far: 2.25, y: [0, 1.1], act: 'su3' })], { ...SU, name: 'Landslide' }),
     },
   },
+  // the trickster: long arms, light blows, and nothing comes when you expect it
+  twizzy: {
+    name: 'Twizzy', kind: 'Puppet', hp: 99, pow: 1.03, ice: 1.09, walk: .049, super: ['The Big Hand', 'It lifts them on strings. Leave its shadow.'], jump: .208, leap: .060, dash: .120, back: .112, wide: .27, tall: 1.90, crouch: 1.02, bent: 1.24, stats: { speed: 4, power: 2, reach: 4 }, special: [['Puppet String', 'A loop on the floor. Jump over it, or it pulls you in.'], ['Limp', 'Falls down, then kicks up. Kick low or block.']],
+    say: ['Clack. That was a joke.', 'Who holds my strings? Nobody. I looked.', 'You dance well. For a beginner.'],
+    moves: {
+      lp: mv(blow(5, 3, 9, 4, { plus: 4, gives: 0, go: .05 }), L), mp: mv(blow(8, 4, 12, 7, { plus: 4, gives: -4, go: .12, push: .05 }), M), hp: mv(blow(14, 4, 20, 11, { plus: 4, gives: -10, go: .28, push: .07, over: 1 }), H),
+      lk: mv(blow(6, 3, 10, 4, { plus: 4, gives: -1, go: .04 }), L), mk: mv(blow(8, 4, 13, 7, { plus: 4, gives: -5, go: .10, push: .07 }), M), hk: mv(blow(13, 5, 24, 12, { plus: 4, gives: -11, go: .16, push: .14 }), H),
+      clp: mv(blow(5, 3, 10, 3, { plus: 4, gives: 0 }), { ...L, ...low }), cmp: mv(blow(9, 4, 17, 6, { plus: 3, gives: -5, push: .07, w: 2 }), { ...M, ...low }), chp: mv(blow(11, 6, 26, 13, { up: .21, go: .14, gives: -17, push: .03 }), { ...H, ...low }),
+      clk: mv(blow(6, 3, 12, 3, { plus: 3, gives: -2, low: 1 }), { ...L, ...low }), cmk: mv(blow(9, 4, 16, 6, { plus: 3, gives: -5, low: 1, push: .05 }), { ...M, ...low }), chk: mv(blow(15, 5, 24, 10, { down: 1, gives: -14, low: 1, w: 3 }), { ...H, ...low }),
+      jlp: mv(blow(5, 16, 4, 3, { stun: 18, stunB: 12, over: 1 }), { ...L, ...air }), jmp: mv(blow(8, 10, 6, 6, { stun: 22, stunB: 14, over: 1 }), { ...M, ...air }), jhp: mv(blow(12, 8, 8, 10, { stun: 26, stunB: 16, over: 1, push: .07, w: 3 }), { ...H, ...air }),
+      jlk: mv(blow(6, 15, 4, 3, { stun: 18, stunB: 12, over: 1 }), { ...L, ...air }), jmk: mv(blow(8, 11, 6, 6, { stun: 22, stunB: 14, over: 1 }), { ...M, ...air }), jhk: mv(blow(11, 9, 8, 10, { stun: 26, stunB: 16, over: 1, push: .08, w: 3 }), { ...H, ...air }),
+      th: mv(blow(7, 3, 25, 10, { grab: 1, go: .10 }), {}),
+      sp: mv(blow(17, 3, 21, 0, { none: 1, snare: 1.95 }), { ...SP, name: 'Puppet String' }),
+      dsp: mv([blow(7, 18, 0, 0, { flat: 1, none: 1, act: 'limp' }), blow(5, 9, 34, 12, { up: .18, gives: -28, hop: .5, go: .5, push: .05, w: 3, act: 'yank' })], { ...SP, name: 'Limp' }),
+      su: mv(blow(50, 6, 44, 27, { wait: 26, safe: 30, grab: 1, hung: 22, down: 1, push: .05, w: 3, far: 9, y: [0, 2.6], act: 'big' }), { ...SU, name: 'The Big Hand' }),
+    },
+  },
 };
+// the loop on the floor: from when on it is awake, how long it stays, how close somebody has to come
+export const SNARE = { wake: 16, life: 150, wide: .20, blow: { dmg: 5, low: 1, pull: 1.15, stun: 27, stunB: 14, push: 0, w: 2, y: [0, .3], at: 'legs', act: 'snare' } };
+// the big hand: when they hit the floor, when he can move again
+export const HUNG = { at: 104, len: 128 };
 export const FIGHTERS = Object.keys(WHO);
 for (const w in WHO) for (const [id, m] of Object.entries(WHO[w].moves)) { m.id = id; for (const b of m.seq) { b.act ||= id; const [far, lo, hi] = REACH[w]?.[b.act] || [1, .8, 1.4]; b.far ??= far; b.y ||= [lo, hi]; const mid = (b.y[0] + b.y[1]) / 2; b.at = b.at || (mid > 1.28 ? 'head' : mid < .62 ? 'legs' : 'body'); } m.len = m.seq.reduce((n, b) => n + b.s + b.a + b.r, 0); }
 export const MOVES = Object.fromEntries(FIGHTERS.map((k) => [k, WHO[k].moves]));

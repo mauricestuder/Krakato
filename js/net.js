@@ -8,7 +8,7 @@ export const unpack = (n) => ({ x: n % 3 - 1, y: Math.floor(n / 3) % 3 - 1, pres
 const valid = (n) => Number.isInteger(n) && n >= 0 && n < ALL;
 // a number that is different as soon as anything in the fight is different
 const num = new Float64Array(1), bits = new Uint32Array(num.buffer);
-export function print(f) { let h = 2166136261; const add = (x) => { num[0] = +x || 0; h = Math.imul(h ^ bits[0], 16777619); h = Math.imul(h ^ bits[1], 16777619); }; add(f.time); add(f.stop); add(f.dark); for (const p of f.p) for (const k of ['x', 'y', 'vx', 'vy', 'hp', 'power', 't', 'seg', 'stun', 'face', 'wins']) add(p[k]); return h >>> 0; }
+export function print(f) { let h = 2166136261; const add = (x) => { num[0] = +x || 0; h = Math.imul(h ^ bits[0], 16777619); h = Math.imul(h ^ bits[1], 16777619); }; add(f.time); add(f.stop); add(f.dark); for (const p of f.p) for (const k of ['x', 'y', 'vx', 'vy', 'hp', 'power', 't', 'seg', 'stun', 'face', 'wins']) add(p[k]); for (const p of f.p) { add(p.snare ? p.snare.x + p.snare.t : 99); add(p.mark); } return h >>> 0; }
 
 export class Lockstep {
   // me: 0 or 1, delay: how many steps a key waits, send(packet)

@@ -100,7 +100,7 @@ export class Weapon {
   get tip() { return ARMS[this.id].len + (this.coil ? this.parts.glove.position.y - .245 : 0); }
 }
 // how far from the wrist the middle of the fist is, in front of the hand bone, and how big the figure is drawn
-const FIST = { quibbo: .085, glubbok: .13, rukko: .17 }, BIG = { quibbo: 1, glubbok: 1.26, rukko: 1.14 }, TWIST = { pan: 34, fish: 8, chicken: 14, spring: 20 };
+const FIST = { quibbo: .085, glubbok: .13, rukko: .17, twizzy: .10 }, BIG = { quibbo: 1, glubbok: 1.26, rukko: 1.14, twizzy: 1.02 }, TWIST = { pan: 34, fish: 8, chicken: 14, spring: 20 };
 const d = V(), n = V(), x = V(), bas = new THREE.Matrix4(), q = new THREE.Quaternion(), UP = V(0, 1, 0);
 // the weapon in the right hand of a fighter
 export class Held {

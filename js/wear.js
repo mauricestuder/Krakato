@@ -8,8 +8,8 @@ const MAKE = {
 };
 // where it sits: bone, place, size [x, y, z]
 const PUT = {
-  cap: { quibbo: ['head', [0, .215, .045], [.98, 1, 1.05]], glubbok: ['head', [0, .165, -.005], [1.25, 1.25, 1.25]], rukko: ['head', [0, .275, .015], [1.15, 1.15, 1.15]] },
-  belt: { quibbo: ['hips', [0, .055, .005], [1.0, 1, .84]], glubbok: ['hips', [0, .075, .02], [1.45, 1.3, 1.30]], rukko: ['hips', [0, .085, .0], [2.0, 1.6, 1.62]] },
+  cap: { quibbo: ['head', [0, .215, .045], [.98, 1, 1.05]], glubbok: ['head', [0, .165, -.005], [1.25, 1.25, 1.25]], rukko: ['head', [0, .275, .015], [1.15, 1.15, 1.15]], twizzy: ['head', [0, .235, .0], [.80, .95, .84]] },
+  belt: { quibbo: ['hips', [0, .055, .005], [1.0, 1, .84]], glubbok: ['hips', [0, .075, .02], [1.45, 1.3, 1.30]], rukko: ['hips', [0, .085, .0], [2.0, 1.6, 1.62]], twizzy: ['hips', [0, .10, .0], [.86, .9, .74]] },
 };
 export class Wear {
   constructor(who, fig, what) {
@@ -18,4 +18,4 @@ export class Wear {
   set() { const r = this.fig.rig, o = this.o, b = this.bone, k = r.s[b] ?? 1, melt = this.fig.head && this.fig.head.y < .75; if (!o.visible) return; o.quaternion.copy(r.w[b]); o.position.set(...this.at).multiplyScalar(k).applyQuaternion(o.quaternion).add(b === 'head' && this.fig.head ? this.fig.head : r.p[b]); if (b === 'head' && this.fig.head) o.position.y -= .02; const s = b === 'hips' && melt ? .001 : k; o.scale.set(this.k[0] * s, this.k[1] * s, this.k[2] * s); }
 }
 // look: 'guard' or nothing. belt: wears the golden belt
-export function dress(F, look, belt) { const W = F.wear ||= {}; for (const [n, on] of [['cap', look === 'guard'], ['belt', !!belt]]) { if (on) W[n] ||= new Wear(F.who, F.fig, n); if (W[n]) W[n].o.visible = !!on; } F.fig.m.u.dye.value = look === 'guard' ? (F.who === 'rukko' ? 2 : 1) : 0; }
+export function dress(F, look, belt) { const W = F.wear ||= {}; for (const [n, on] of [['cap', look === 'guard'], ['belt', !!belt]]) { if (on) W[n] ||= new Wear(F.who, F.fig, n); if (W[n]) W[n].o.visible = !!on; } F.fig.bare = look === 'guard'; F.fig.m.u.dye.value = look === 'guard' ? (F.who === 'rukko' ? 2 : 1) : 0; }

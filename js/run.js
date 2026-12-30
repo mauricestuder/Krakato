@@ -1,13 +1,14 @@
 // The way through the tower in the story, without any graphics: 60 steps a second, lengths in metres. Every room has its own course of pieces, always the same.
-// Every piece can be passed by all three fighters, but not in the same way. test/run.mjs proves it with a bot that looks ahead.
+// Every piece can be passed by all four fighters, but not in the same way. test/run.mjs proves it with a bot that looks ahead.
 export const GRAV = { up: .0095, down: .016, max: .30 };
 // v: speed, jump: how fast they leave the floor, half: half their width, tall: their height, low: their height as a puddle or a ball
 export const RUNNER = {
   quibbo: { v: .104, jump: .241, half: .26, tall: 1.5, low: 1.5, skill: ['Tongue', 'Swings from the rings and catches enemies.'], role: 'Jumps the highest' },
   glubbok: { v: .092, jump: .213, half: .27, tall: 1.5, low: .42, skill: ['Puddle', 'Slides through gaps, over spikes and under enemies.'], role: 'Fits through gaps' },
   rukko: { v: .083, jump: .195, half: .34, tall: 1.6, low: .95, skill: ['Boulder Roll', 'Breaks walls and enemies. Jump to stop.'], role: 'Slow, but breaks walls' },
+  twizzy: { v: .097, jump: .222, half: .26, tall: 1.5, low: 1.5, skill: ['On Strings', 'Hold it in the air: he sinks slowly.'], role: 'Floats over gaps' },
 };
-export const RULES = { coyote: 6, buffer: 8, puddle: 50, puddleWait: 28, roll: 40, rollWait: 32, rollV: .150, snap: 22, snapReach: 2.7, hook: 5.4, rope: 2.75, back: 9, chase: 11 };
+export const RULES = { coyote: 6, buffer: 8, puddle: 50, puddleWait: 28, roll: 40, rollWait: 32, rollV: .150, snap: 22, snapReach: 2.7, hook: 5.4, rope: 2.75, back: 9, chase: 11, glide: 48, glideV: .042 };
 // the rooms of the mission in their order: the pieces (| is a flag), how hard at the beginning and at the end (0 to 1), foe: somebody waits at the exit, chase: the guards run after you
 export const COURSE = {
   street: { p: 'walkers pit stairs spikes | walkers chasm up islands flyers', d: [.02, .30], foe: 1 },
@@ -112,6 +113,8 @@ export function step(r, inp) {
     if (!p.low && inp.act && (grounded || p.air < 4) && !p.wait) { p.low = true; p.lt = 0; p.h = W.low; say('puddle'); }
     if (p.low) { p.lt++; const free = !blocked(r, p.x - p.half, p.x + p.half, p.y + .02, p.y + W.tall); if (free && (!inp.act || p.lt > RULES.puddle || p.air > 10)) { p.low = false; p.h = W.tall; p.wait = RULES.puddleWait; p.act = { k: 'rise', t: 0 }; for (const e of r.o) if (beast(e) && Math.abs((e.X ?? e.x) - p.x) < .95 && Math.abs((e.Y ?? e.y) - p.y) < 1.6) kill(r, e, say, 'geyser'); say('rise'); } }
     if (p.act && ++p.act.t > 14) p.act = null;
+  } else if (r.who === 'twizzy') {      // the strings hold him for a moment, once in every jump
+    if (grounded) { p.act = null; p.hung = 0; } else if (inp.act && p.vy < 0 && (p.hung = p.hung || 0) < RULES.glide) { if (!p.act) { p.act = { k: 'glide', t: 0 }; say('glide'); } p.act.t++; p.hung++; } else p.act = null;
   } else {
     if (inp.pa && !p.act && !p.wait) { p.act = { k: 'roll', t: 0 }; p.h = W.low; if (inp.x) p.face = inp.x; say('roll'); }
     if (p.act) { p.act.t++; const free = !blocked(r, p.x - p.half, p.x + p.half, p.y + .02, p.y + W.tall); if ((p.act.t > RULES.roll || (p.act.t > 6 && inp.x === -p.face)) && free) { p.act = null; p.h = W.tall; p.wait = RULES.rollWait; } }
@@ -121,7 +124,7 @@ export function step(r, inp) {
   const top = roll ? RULES.rollV : W.v * (p.low ? .85 : 1), want = roll ? p.face * top : inp.x * top, a = grounded ? .0105 : .0068; if (inp.x && !roll) p.face = inp.x; if (roll) p.vx = want; else if (Math.abs(p.vx) > top && Math.sign(p.vx) === inp.x) p.vx *= grounded ? .94 : .992; else p.vx += clamp(want - p.vx, -a * (want ? 1 : 1.25), a * (want ? 1 : 1.25));
   // ---- up ----
   if (p.buf && (p.on || p.air < RULES.coyote) && !(p.low && blocked(r, p.x - p.half, p.x + p.half, p.y + .02, p.y + W.tall))) { if (p.low) { p.low = false; p.h = W.tall; p.wait = RULES.puddleWait; } if (roll && !blocked(r, p.x - p.half, p.x + p.half, p.y + .02, p.y + W.tall)) { p.act = null; p.h = W.tall; p.wait = RULES.rollWait; } p.vy = W.jump; p.on = null; p.air = 99; p.buf = 0; p.held = true; say('jump'); }
-  if (!inp.jump) p.held = false; if (!p.on) { p.air++; p.vy = Math.max(-GRAV.max, p.vy - (p.vy > 0 && p.held ? GRAV.up : p.vy > 0 ? GRAV.down * 1.35 : GRAV.down)); } else p.vy = 0;
+  if (!inp.jump) p.held = false; if (!p.on) { p.air++; p.vy = Math.max(-GRAV.max, p.vy - (p.vy > 0 && p.held ? GRAV.up : p.vy > 0 ? GRAV.down * 1.35 : GRAV.down)); if (p.act?.k === 'glide') p.vy = Math.max(p.vy, -RULES.glideV); } else p.vy = 0;
   move(r, p.vx + carry, p.vy, say); if (r.over) return ev; if (p.on) p.air = 0; danger(r, say); after(r, say); return ev;
 }
 // on the tongue: always forward, fast in the middle. Lets go by itself at the end, or with the jump

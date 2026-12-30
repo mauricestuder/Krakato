@@ -1,7 +1,7 @@
 /* Krakato: a page from a sketchbook. --u is a hundredth of a 16:9 picture that fits the window, so everything keeps its place on every screen. */
 @font-face { font-family: Krakato; src: url(fonts/krakato.woff2) format('woff2'); font-display: block; }
 @font-face { font-family: Mansalva; src: url(fonts/mansalva.woff2) format('woff2'); font-display: block; }
-:root { --ink: #1a1613; --paper: #f5eee3; --orange: #d9602f; --yellow: #f2bf4b; --quibbo: #e9a63f; --glubbok: #8bb23a; --rukko: #d6588c; --soft: #6d6056; --u: min(1vw, 1.7778vh); --big: Krakato, 'Arial Black', sans-serif; --pen: Mansalva, 'Comic Sans MS', cursive; }
+:root { --ink: #1a1613; --paper: #f5eee3; --orange: #d9602f; --yellow: #f2bf4b; --quibbo: #e9a63f; --glubbok: #8bb23a; --rukko: #d6588c; --twizzy: #4f8fc0; --soft: #6d6056; --u: min(1vw, 1.7778vh); --big: Krakato, 'Arial Black', sans-serif; --pen: Mansalva, 'Comic Sans MS', cursive; }
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; overflow: hidden; background: var(--paper); color: var(--ink); font: calc(var(--u) * 1.55) / 1.35 var(--pen); -webkit-user-select: none; user-select: none; }
 canvas#paper, canvas#game, #boxes, #back, #hud, #ui, #wipe { position: fixed; inset: 0; width: 100%; height: 100%; }
@@ -58,13 +58,13 @@ svg { display: block; overflow: visible; }
 #back i.r { transform: scaleX(-1); }
 
 /* choose your fighter */
-.pick { position: absolute; top: calc(50% - var(--u) * 19.5); left: calc(50% + var(--u) * (var(--i) * 31 - 45.5)); width: calc(var(--u) * 29.5); height: calc(var(--u) * 42.5); }
-.pick .info { position: absolute; top: calc(var(--u) * 24.8); left: calc(var(--u) * .6); right: 0; display: block; }
+.pick { position: absolute; top: calc(50% - var(--u) * 19.5); left: calc(50% + var(--u) * (var(--i) * 23.7 - 46.6)); width: calc(var(--u) * 23.2); height: calc(var(--u) * 42.5); }
+.pick .info { position: absolute; top: calc(var(--u) * 23.2); left: calc(var(--u) * .6); right: 0; display: block; }
 .pick h2 { display: inline; font-size: calc(var(--u) * 3.1); margin-right: calc(var(--u) * .9); }
-.pick .who { display: inline; color: var(--soft); font-size: calc(var(--u) * 1.5); white-space: nowrap; }
-.pick .cols { display: grid; grid-template-columns: calc(var(--u) * 12.6) 1fr; gap: calc(var(--u) * 1.4); margin-top: calc(var(--u) * 1.1); }
-.stat { display: grid; grid-template-columns: calc(var(--u) * 4.4) 1fr; align-items: center; margin-bottom: calc(var(--u) * .7); font-size: calc(var(--u) * 1.5); }
-.stat svg { width: calc(var(--u) * 8.4); }
+.pick .who { display: block; margin-top: calc(var(--u) * .1); color: var(--soft); font-size: calc(var(--u) * 1.5); white-space: nowrap; }
+.pick .cols { display: grid; grid-template-columns: calc(var(--u) * 8.8) 1fr; gap: calc(var(--u) * 1); margin-top: calc(var(--u) * 1.1); }
+.stat { display: grid; grid-template-columns: calc(var(--u) * 3.6) 1fr; align-items: center; margin-bottom: calc(var(--u) * .7); font-size: calc(var(--u) * 1.3); }
+.stat svg { width: calc(var(--u) * 5.2); }
 .spec { display: block; margin-bottom: calc(var(--u) * .8); }
 .spec b { display: block; font: calc(var(--u) * 1.5) / 1.1 var(--big); }
 .spec p { color: var(--soft); font-size: calc(var(--u) * 1.3); line-height: 1.22; margin-top: calc(var(--u) * .15); }
@@ -96,7 +96,7 @@ svg { display: block; overflow: visible; }
 .card.on .dashes { opacity: 1; }
 .levels { position: absolute; left: calc(50% - var(--u) * 43); top: calc(var(--u) * 45.2); display: flex; align-items: center; gap: calc(var(--u) * 1.6); }
 .levels > span { width: calc(var(--u) * 8.2); font-size: calc(var(--u) * 1.8); }
-.levels.foes { top: calc(var(--u) * 37.7); } .foes .item { min-width: calc(var(--u) * 20); } .foes .face { position: relative; width: calc(var(--u) * 5.6); height: calc(var(--u) * 5.6); flex: none; margin: calc(var(--u) * -.4) 0; } .foes .face img { position: absolute; inset: 0; width: 100%; height: 100%; } .foes .item:not(.on):not(.set) .face { opacity: .55; }
+.levels.foes { top: calc(var(--u) * 37.7); } .foes .item { min-width: calc(var(--u) * 15); } .foes .face { position: relative; width: calc(var(--u) * 5.6); height: calc(var(--u) * 5.6); flex: none; margin: calc(var(--u) * -.4) 0; } .foes .face img { position: absolute; inset: 0; width: 100%; height: 100%; } .foes .item:not(.on):not(.set) .face { opacity: .55; }
 .levels .item { font-size: calc(var(--u) * 2.9); padding: calc(var(--u) * .5) calc(var(--u) * 1.3); }
 .levels .item .dashes { display: none; }
 /* a fight: nothing about the enemy, only how strong */
@@ -194,7 +194,7 @@ input[type=range]:focus { outline: none; } input[type=range]:focus-visible { fil
 .note.lead { right: calc(50% - var(--u) * 46); top: calc(50% - var(--u) * 24); text-align: right; }
 .hint { display: inline-flex; gap: calc(var(--u) * .7); align-items: center; font-size: calc(var(--u) * 1.7); }
 .two { display: grid; grid-template-columns: 1.15fr 1fr; gap: calc(var(--u) * 4); margin-top: calc(var(--u) * 1.2); } .sheet.wide { width: calc(var(--u) * 88); padding-block: calc(var(--u) * 2.4) calc(var(--u) * 2); }
-.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 2.6); margin-top: calc(var(--u) * 1.8); } .three .moves { display: block; font-size: calc(var(--u) * 1.45); } .three .moves div { display: inline-block; margin-right: calc(var(--u) * .6); white-space: nowrap; } .three .moves kbd { font-size: calc(var(--u) * 1.2); margin: 0 calc(var(--u) * .1); } .three .moves span:not(:last-child)::after { content: ''; display: block; height: calc(var(--u) * .7); }
+.three { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--u) * 1.8); margin-top: calc(var(--u) * 1.8); } .three .moves { display: block; font-size: calc(var(--u) * 1.45); } .three .moves div { display: inline-block; margin-right: calc(var(--u) * .6); white-space: nowrap; } .three .moves kbd { font-size: calc(var(--u) * 1.2); margin: 0 calc(var(--u) * .1); } .three .moves span:not(:last-child)::after { content: ''; display: block; height: calc(var(--u) * .7); }
 .hero { position: relative; height: calc(var(--u) * 6); margin-bottom: calc(var(--u) * .9); } .hero:not(:first-child) { margin-top: calc(var(--u) * 1.4); } .hero i { position: absolute; left: calc(var(--u) * -.5); bottom: calc(var(--u) * -.2); width: calc(var(--u) * 23); height: calc(var(--u) * 6.4); } .hero i svg { width: 100%; height: 100%; } .hero .face { position: absolute; left: 0; bottom: calc(var(--u) * -.6); width: calc(var(--u) * 8.2); height: calc(var(--u) * 8.2); } .hero .face img { position: absolute; inset: 0; width: 100%; height: 100%; } .hero h3 { position: absolute; left: calc(var(--u) * 10); bottom: calc(var(--u) * 1.6); font-size: calc(var(--u) * 2.9); }
 .wide .end { position: absolute; right: calc(var(--u) * 4); bottom: calc(var(--u) * 1.6); } .tipp { width: fit-content; margin-top: calc(var(--u) * 1.8); color: var(--soft); font-size: calc(var(--u) * 1.5); }
 .one { margin: calc(var(--u) * 1.8) 0; } .sheet.small { width: calc(var(--u) * 46); } .sheet > .tape { position: absolute; top: calc(var(--u) * -1.4); left: 46%; width: calc(var(--u) * 9); }
@@ -269,12 +269,12 @@ input[type=range]:focus { outline: none; } input[type=range]:focus-visible { fil
 .dots::after { content: '...'; display: inline-block; width: 1.2em; text-align: left; overflow: hidden; vertical-align: bottom; white-space: nowrap; font-style: normal; animation: dots 1.4s steps(4) infinite; } @keyframes dots { from { width: 0; } to { width: 1.2em; } } .dots { font-style: normal; display: inline-block; width: 1.2em; text-align: left; }
 #room .ping { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--u) * 2.5); white-space: nowrap; color: var(--soft); font-size: calc(var(--u) * 1.5); }
 #room .friend p { display: flex; align-items: center; gap: calc(var(--u) * 1); font-size: calc(var(--u) * 2.4); min-height: calc(var(--u) * 5); } .friend b { font-weight: 400; } .friend em { font-style: normal; color: #4f7d2f; } .friend .face { position: relative; width: calc(var(--u) * 5); height: calc(var(--u) * 5); flex: none; } .friend .face img { position: absolute; inset: 0; width: 100%; height: 100%; }
-#room .foes .item { min-width: calc(var(--u) * 17); } .item.gone { opacity: .35; pointer-events: none; }
+#room .foes .item { min-width: calc(var(--u) * 14.5); } .item.gone { opacity: .35; pointer-events: none; }
 #hud .name em { font-style: normal; font-size: .72em; margin-left: .5em; color: #fffaf0; } #hud .r .name em { float: left; margin: .3em .5em 0 0; }
 #hud .slow { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); padding: calc(var(--u) * 1) calc(var(--u) * 2.4); background: #fffaf0; color: var(--ink); font-size: calc(var(--u) * 2.4); border: calc(var(--u) * .3) solid var(--ink); white-space: nowrap; }
 #room .start { top: calc(var(--u) * 43.3); } #room .go.set b { color: #4f7d2f; -webkit-text-stroke-color: var(--ink); }
 /* two of the same: the heads of the second one, see TWO in js/art.js */
-.two-quibbo img { filter: hue-rotate(280deg); } .two-glubbok img { filter: hue-rotate(200deg); } .two-rukko img { filter: hue-rotate(170deg); }
+.two-quibbo img { filter: hue-rotate(280deg); } .two-glubbok img { filter: hue-rotate(200deg); } .two-rukko img { filter: hue-rotate(170deg); } .two-twizzy img { filter: hue-rotate(130deg); }
 /* the keys: every line is a button with what it is for and the key */
 #title nav .pair { display: flex; gap: calc(var(--u) * 4.4); }
 .sheet .keysay { margin-top: calc(var(--u) * .8); font-size: calc(var(--u) * 1.8); min-height: 1.3em; color: var(--soft); }
@@ -333,3 +333,8 @@ kbd.none { color: #b8401f; border-color: #b8401f; border-style: dashed; }
 #hud .held { position: absolute; top: calc(var(--u) * 9.4); width: calc(var(--u) * 6.4); height: calc(var(--u) * 4.8); background: #fffaf0; border: calc(var(--u) * .3) solid var(--ink); border-radius: 5px 9px 6px 8px / 8px 5px 9px 6px; } #hud .held img { width: 100%; height: 100%; object-fit: contain; } #hud .l .held { left: calc(var(--u) * 1); } #hud .r .held { right: calc(var(--u) * 1); } #hud .r .held img { transform: scaleX(-1); }
 /* five kinds of fight in the main menu */
 .modes { gap: calc(var(--u) * .45); bottom: calc(var(--u) * 8.4); } .show #title .modes .item { font-size: calc(var(--u) * 4); } .show #title .modes .main { font-size: calc(var(--u) * 5.8); }
+/* four fighters: a narrower row, and four columns on How to play */
+.levels.foes { gap: calc(var(--u) * .5); } .levels.foes > span { width: calc(var(--u) * 9.4); } .levels.foes .item, #room .foes .item { min-width: 0; font-size: calc(var(--u) * 2.15); padding: calc(var(--u) * .5); gap: calc(var(--u) * .4); } .levels.foes .face { width: calc(var(--u) * 4.4); height: calc(var(--u) * 4.4); } .levels.foes .box { width: calc(var(--u) * 2.5); }
+#room .levels.foes { gap: calc(var(--u) * 1.4); } #room .levels.foes .item { font-size: calc(var(--u) * 2.4); }
+.three .hero { height: calc(var(--u) * 5); } .three .hero i { width: calc(var(--u) * 18.4); height: calc(var(--u) * 5.2); } .three .hero .face { width: calc(var(--u) * 6.6); height: calc(var(--u) * 6.6); } .three .hero h3 { left: calc(var(--u) * 7.6); bottom: calc(var(--u) * 1.3); font-size: calc(var(--u) * 2.2); }
+.three ~ .tipp { margin-top: calc(var(--u) * 1); } .three .moves { font-size: calc(var(--u) * 1.32); } .three .moves b { font-size: calc(var(--u) * 1.4); } .three .moves span { font-size: calc(var(--u) * 1.32); } .three .moves span:not(:last-child)::after { height: calc(var(--u) * .5); }

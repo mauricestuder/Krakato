@@ -26,6 +26,11 @@ const FOE = {
     dodge('dsp', 'air', 2.0, 2.6, { title: 'Against Boulder Roll', text: 'Rukko curls up and rolls at you. Jump over the ball with [W].', fail: 'Jump when the ball starts to roll.' }),
     punish('su', 1.2, 1.6, { goal: 1, title: 'Against Landslide', text: 'When the blue bar is full, three giant blows come. Hold [back] until the floor breaks, then hit.', fail: 'Keep holding [back] until both fists are in the floor.' }),
   ],
+  twizzy: [
+    { title: 'Against Puppet String', text: 'Twizzy lays a loop on the floor. Jump over it with [W] and [fwd].', fail: 'Wait until the loop lies still, then jump over it.', goal: 2, foe: { id: 'sp', near: 2.5, far: 3.0 }, tick(L) { const s = L.f.p[1].snare, me = L.me; if (s && L.loop !== s) { L.loop = s; L.side = Math.sign(me.x - s.x); L.over = 0; } if (s && me.y > 0 && Math.abs(me.x - s.x) < .35) L.over = 1; if (L.over && me.y <= 0 && me.st === 'free' && Math.sign(me.x - (s || L.loop).x) !== L.side) { L.over = 0; L.point(); } } },
+    punish('dsp', 1.1, 1.5, { title: 'Against Limp', text: 'Twizzy falls down, then kicks up. Hold [back], and hit after the kick.', fail: 'Hold [back] until the kick is over. Then hit.' }),
+    { title: 'Against The Big Hand', text: 'When the blue bar is full, strings come from above. You can not block them. Dash or jump out of the shadow, away from him.', fail: 'Go when the shadow stops following you. A jump back is the quickest.', goal: 1, foe: { id: 'su', near: 1.4, far: 2.4 }, way: 'away' },
+  ],
 };
 export const lessons = (me, you) => { const M = WHO[me], F = FOE[you]; return [
   { title: 'Walk', text: 'Go to the enemy with [fwd] and away again with [back].', goal: ['Close', 'Away'], foe: 'stand', still: 1, tick(L) { if (L.gap < 1.45) L.got(0); if (L.gap > 2.7 && L.have[0]) L.got(1); } },
@@ -59,14 +64,15 @@ export class Lesson {
     const calm = canAct(me) && canAct(foe) && !f.stop && !f.dark; if (this.good) { if (calm || this.good > 30) this.good--; if (!this.good) this.next(); return NONE; }
     l.tick?.(this); if (this.good) return NONE;
     // how did the attack end?
-    const b = blowOf(foe); if (l.foe.id && foe.mv?.id === l.foe.id) { const r = this.run ||= {}; r.soon = foe.seg === 0 && foe.t < b.s + b.a; if (b && foe.t >= b.s && foe.t < b.s + b.a && (l.way === 'air' ? me.y > 0 : l.way === 'low' && me.low)) r.ok = 1; }
+    const b = blowOf(foe); if (l.foe.id && foe.mv?.id === l.foe.id) { const r = this.run ||= {}; r.soon = foe.seg === 0 && foe.t < b.s + b.a; if (b && foe.t >= b.s && foe.t < b.s + b.a && (l.way === 'air' ? me.y > 0 : l.way === 'away' ? foe.t === b.s + b.a - 1 : l.way === 'low' && me.low)) r.ok = 1; }
     else if (this.run) { const r = this.run; this.run = null; this.wait = 45; if (l.way) { if (r.ok && !r.hurt) this.point(); else this.oops(); } if (this.good) return NONE; }
     if (f.stop || f.dark) return NONE; const to = Math.sign(me.x - foe.x) || 1, go = (x) => ({ x, y: 0, press: [] });
     if (l.foe === 'guard' && ['attack', 'airhit'].includes(me.st)) { const m = blowOf(me); return { x: -to, y: m?.low ? -1 : 0, press: [] }; }
     if (!l.foe.id) return !l.still && this.gap > 2.3 || this.walk && this.gap > 1.5 ? (this.walk = 1, go(to)) : (this.walk = 0, NONE);
-    if (!canAct(foe)) return NONE; const late = --this.wait < -130;
+    if (!canAct(foe) || foe.snare) return NONE; const late = --this.wait < -130;
     // the enemy goes where the attack fits, and waits until you stand
-    if (this.gap > l.foe.far) return go(to); if (this.gap < l.foe.near && !late) return go(-to);
+    if (this.gap > l.foe.far) return go(to); if (l.tick && this.gap < 2.2 && Math.abs(foe.x) > f.wall - .5) return { x: to, y: 1, press: [] };        // no room behind him: he jumps over you
+    if (this.gap < l.foe.near && !late) return go(-to);
     if (this.wait > 0 || !(me.st === 'free') || me.y > 0 || (l.foe.id === 'su' && foe.power < 1)) return NONE; const [k, y] = PRESS[l.foe.id]; this.wait = 45; return { x: 0, y, press: [k] };
   }
   see(e) { if (this.end || this.good) return; if (e.k === 'hit' && e.i === 1) { if (this.run) this.run.hurt = 1; if (this.l.foe.id) this.oops(); } if (e.k === 'block' && e.i === 0 && this.run) this.run.hurt = 1; this.l.see?.(e, this); }
