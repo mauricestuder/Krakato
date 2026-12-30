@@ -79,7 +79,7 @@ export class FX {
   dark(x, y, who, len) { const u = this.night.material.uniforms; u.at.value.set(x, y); u.c1.value.set(['#b5452f', '#547842', '#8e2f58'][+who]); u.c2.value.set(['#f2a33c', '#a4c745', '#ee8fb4'][+who]); this.nt = 0; this.nl = len; this.night.visible = true; }
   // the wave of the slime. x: its front, h: how high (0 to 1)
   roll(i, x, h, dir, two) { const m = this.waves[i]; m.visible = h > .02; if (!m.visible) return; m.material.uniforms.map.value = (two ? this.T.wave2 : this.T.wave)[this.calm ? 0 : Math.floor(world.time.value * 11) % 2]; const w = 1.5, k = .84 * h; m.scale.set(w * dir * (1.12 - .12 * h), k, 1); m.position.set(x - dir * w * .44, k * .46 - .03, .75); }
-  update(dt) {
+  update(dt) { this.dt = dt;
     if (this.night.visible) { this.nt += dt; const u = this.night.material.uniforms, a = this.nt / .12, b = (this.nl - this.nt) / .13; u.open.value = Math.min(1, a, b); u.t.value = this.calm ? 0 : this.nt; if (b <= 0) this.night.visible = false; }
     for (const q of this.pool) { if (q.life <= 0) continue; q.t += dt; const u = q.t / q.life; if (u < 0) continue; if (u >= 1) { q.life = 0; q.m.visible = false; continue; } q.m.visible = true; q.x += q.vx * dt; q.vy -= q.g * dt; q.y += q.vy * dt; if (q.g && q.y < .03) { q.y = .03; q.vx = q.vy = 0; } q.vx *= 1 - 2 * dt; const s = q.size * (1 + q.grow * (1 - (1 - u) ** 3)); if (q.anim) q.m.material.uniforms.map.value = q.map[Math.min(q.map.length - 1, Math.floor(u * q.map.length))]; q.m.position.set(q.x, q.y, q.z); const shrink = q.g ? 1 - u * .5 : 1; q.m.scale.set(s * q.sx * shrink, s * shrink * (q.flat || 1), 1); q.m.rotation.z = q.along ? Math.atan2(q.vy, q.vx || .001) - 1.571 : q.r; }
   }
@@ -93,7 +93,7 @@ export class FX {
   // the line that a fast fist or foot leaves in the air
   follow(i, F, p) {
     if (F.kind === 2) this.stone(i, F, p); { const b = p.st === 'attack' ? blowOf(p) : null, t = b?.run && F.kind === 1 ? p.t - b.s : -9; if (t >= -1 && t < b.a + 12) this.roll(i, p.x + p.face * Math.min(b.far, b.from + b.run * Math.max(0, t)), t < 3 ? (t + 2) / 5 : t < b.a ? 1 : 1 - (t - b.a) / 12, p.face, F.two); else this.waves[i].visible = false; }
-    const b = blowOf(p), id = b && LIMB[F.who][b.act], T = this.trails[i]; let on = false; if (b && id && !['tongue', 'none', 'ball', 'rock'].includes(id) && !b.grab && !b.run && (p.st === 'attack' || p.st === 'airhit')) { const t = p.t < b.s ? p.t / b.s - 1 : p.t < b.s + b.a ? (p.t - b.s) / b.a : 1 + (p.t - b.s - b.a) / Math.max(1, b.r); on = t > -.4 && t < .9 && b.w > 1; if (on) { const a = b.arm && F.arm ? F.arm.end(T.a) : F.at(id.startsWith('foot') ? 'toe' + id.slice(-1) : id, T.a), c = F.at('chest', T.c); T.push(a, c, b.w); } } if (!on) T.fade(); T.draw(); }
+    const b = blowOf(p), id = b && LIMB[F.who][b.act], T = this.trails[i]; let on = false; if (b && id && !['tongue', 'none', 'ball', 'rock'].includes(id) && !b.grab && !b.run && (p.st === 'attack' || p.st === 'airhit')) { const t = p.t < b.s ? p.t / b.s - 1 : p.t < b.s + b.a ? (p.t - b.s) / b.a : 1 + (p.t - b.s - b.a) / Math.max(1, b.r); on = t > -.4 && t < .9 && b.w > 1; if (on) { const a = b.arm && F.arm ? F.arm.end(T.a) : F.at(id.startsWith('foot') ? 'toe' + id.slice(-1) : id, T.a), c = F.at('chest', T.c); T.push(a, c, b.w, this.dt); } } if (!on) T.fade(this.dt); T.draw(); }
 }
 class Trail {
   constructor(o) {
@@ -103,8 +103,10 @@ class Trail {
         for (int i = 0; i < 4; i++) { float l = float(i) * .58 - .87, s = i == 0 ? .10 : i == 1 ? .34 : i == 2 ? .22 : .46; if (u > s) ink = max(ink, 1. - smoothstep(w * smoothstep(s, s + .3, u) - f * .5, w * smoothstep(s, s + .3, u) + f * .5, abs(q - l))); }
         gl_FragColor = vec4(mix(mix(vec3(1., .965, .875), vec3(.10, .086, .075), ink), duoC, duo), max(ink, .62 * smoothstep(.05, .5, u))); }` })); this.m.frustumCulled = false; this.m.visible = false; this.m.renderOrder = 30; o.add(this.m); this.p = []; this.a = new THREE.Vector3(); this.c = new THREE.Vector3();
   }
-  push(a, c, w) { this.w = w; const l = this.p[this.p.length - 1]; if (l && Math.hypot(l[0] - a.x, l[1] - a.y) < .02) return; this.p.push([a.x, a.y, c.x, c.y, a.z - .14]); if (this.p.length > 9) this.p.shift(); }
-  fade() { this.p.shift(); if (this.p.length) this.p.shift(); }
+  // the points are as old as they look: the line is equally long on every screen
+  old(dt) { this.t = (this.t || 0) + (dt || 0); while (this.p.length && this.t - this.p[0][5] > .142) this.p.shift(); }
+  push(a, c, w, dt) { this.w = w; this.old(dt); const l = this.p[this.p.length - 1]; if (l && Math.hypot(l[0] - a.x, l[1] - a.y) < .02) return; this.p.push([a.x, a.y, c.x, c.y, a.z - .14, this.t]); }
+  fade(dt) { this.old(dt * 3); }
   draw() {
     const P = this.p, n = this.n; this.m.visible = P.length > 2; if (!this.m.visible) return; const v = this.v, L = P.length - 1, W = .07 + this.w * .045, at = [];
     for (let i = 0; i <= n; i++) { const u = i / n * L, j = Math.min(L - 1, Math.floor(u)), t = u - j, z = P[Math.max(0, j - 1)], a = P[j], b = P[j + 1], c = P[Math.min(L, j + 2)], cr = (k) => .5 * (2 * a[k] + (b[k] - z[k]) * t + (2 * z[k] - 5 * a[k] + 4 * b[k] - c[k]) * t * t + (3 * a[k] - z[k] - 3 * b[k] + c[k]) * t * t * t); at.push([cr(0), cr(1)]); }

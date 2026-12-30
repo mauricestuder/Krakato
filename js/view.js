@@ -13,7 +13,8 @@ export class View {
   // the picture is as big as the canvas on the page: the window, or a frame on a phone
   size() { const c = this.r.domElement, w = this.w = c.clientWidth || innerWidth, h = this.vh = c.clientHeight || innerHeight; this.r.setPixelRatio(Math.min(2, devicePixelRatio || 1) * this.q); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
   // slow computer? Then fewer dots. Asks for two bad seconds before it does something
-  watch(dt) { this.ms = lerp(this.ms, Math.min(100, dt * 1000), .04); if (this.ms > 24) this.slow += dt; else this.slow = Math.max(0, this.slow - dt * .5); if (this.slow > 2 && this.q > .5) { this.q = Math.max(.5, this.q - .17); this.slow = 0; this.ms = 16; this.size(); } }
+  // a slow picture gets fewer dots. If that does not help, it is the screen that is slow, or the computer is busy elsewhere: then all of them come back
+  watch(dt) { if (this.given) return; this.ms = lerp(this.ms, Math.min(100, dt * 1000), .04); if (this.ms > 24) this.slow += dt; else this.slow = Math.max(0, this.slow - dt * .5); if (this.slow > 2 && this.q <= .5 && this.was && this.ms > this.was * .88) { this.q = this.q0; this.given = true; this.size(); return; } if (this.slow > 2 && this.q > .5) { if (!this.was) { this.was = this.ms; this.q0 = this.q; } this.q = Math.max(.5, this.q - .17); this.slow = 0; this.ms = 16; this.size(); } }
   hit(k, dir = 0) { if (this.calm) k *= .25; this.shake = Math.max(this.shake, k); this.kick += dir * k * .07; }
   // f: the fight, A and B: Fighter
   follow(dt, f, A, B, snap) {

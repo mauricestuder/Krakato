@@ -40,15 +40,16 @@ export class Trainer {
     this.idle = calm && !this.demo && !inp.x && !inp.y && !inp.press.length ? (this.idle || 0) + 1 : 0; if (this.idle > 30 && Math.abs(o.x) > 3.3) { this.centre(); return NONE; }
     // the player does not want to watch
     if ((this.demo || this.show) && inp.press.length) { this.demo = null; this.show = false; this.k = 0; this.wait = 0; return inp; }
-    if (this.show) { if (calm && --this.wait <= 0) { this.show = false; this.demo = new Demo(this.s, 2); this.k = 0; this.t = 0; } return NONE; }
+    if (this.show) { if (calm && --this.wait <= 0) { this.show = false; if (Math.max(Math.abs(p.x), Math.abs(o.x)) > 2.6) this.centre(); this.demo = new Demo(this.s, 2); this.k = 0; this.t = 0; } return NONE; }
     if (this.demo) { if ((++this.t > 700) || (this.demo.k >= this.s.length && calm)) { this.demo = null; this.k = 0; return NONE; } return this.demo.act(f); }
     if (this.k && !p.combo) this.miss(this.k >= 1 ? 'late' : ''); return inp;
   }
   miss(why, id) { const t = this.s[this.k]; this.hint = why === 'late' ? { k: 'late', id: t } : { k: 'wrong', want: t }; this.k = 0; this.dmg = 0; this.bad++; this.say('miss'); }
   see(e) {
-    if (e.k !== 'hit' || e.i !== 0 || this.good || this.show) return; const id = this.f.p[0].lastId, was = this.s[this.k - 1];
+    if (e.k !== 'hit' || e.i !== 0 || this.show) return; if (this.good) { if (e.combo > this.most) { this.most = e.combo; this.dmg += e.dmg; } return; }        // a super hits more than once
+    const id = this.f.p[0].lastId, was = this.s[this.k - 1];
     if (this.k && id === was && !(id === this.s[this.k] && this.f.p[0].combo > this.k)) { this.dmg += e.dmg; return; }
-    if (id === this.s[this.k] && (this.k > 0 || e.combo === 1)) { if (!this.k) { this.dmg = 0; if (!this.demo) this.hint = ''; } this.k++; this.dmg += e.dmg; if (this.demo) return; if (this.k === this.s.length) { this.good = 75; this.bad = 0; this.have[this.i] = true; this.say('done'); } else this.say('point'); return; }
+    if (id === this.s[this.k] && (this.k > 0 || e.combo === 1)) { if (!this.k) { this.dmg = 0; if (!this.demo) this.hint = ''; } this.k++; this.dmg += e.dmg; this.most = e.combo; if (this.demo) return; if (this.k === this.s.length) { this.good = 75; this.bad = 0; this.have[this.i] = true; this.say('done'); } else this.say('point'); return; }
     if (this.demo || e.combo > 1 && !this.k) return; if (this.k) this.miss('wrong', id);
   }
 }

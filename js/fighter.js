@@ -47,7 +47,7 @@ export class Fighter {
       if (b.pull && !b.arm) { this.catch = p.caught ? Math.max(.7, Math.abs(o.x - p.x) - .55) : 0; if (p.caught) P[TO] = t < 1.35 ? 1 : P[TO]; } return;
     }
     if (st === 'hit') { const hv = p.heavy > 1 ? 'H' : 'L'; this.to('hit' + p.hitN, 1.5); S(p.low ? 'low' : p.at === 'legs' ? 'legs' : p.at + hv, p.t / p.stun); if (p.low) { const k = 1 - clamp(p.t / p.stun); P[HIP] -= .12 * k; P[FACE] = 1; } return; }
-    if (st === 'blocked') { this.to('bl' + p.stats.blocks, 2); if (p.low) { S('blockL', 1); P[HIP] -= .07 * (1 - clamp(p.t / p.stun)); } else S('blockHit', p.t / p.stun); return; }
+    if (st === 'blocked') { this.to('bl' + p.stats.blocks + (p.low ? 'L' : ''), 2); if (p.low) { S('blockL', 1); P[HIP] -= .07 * (1 - clamp(p.t / p.stun)); } else S('blockHit', p.t / p.stun); return; }
     if (st === 'fly') { if (this.key !== 'fly' + p.hitN) this.v0 = Math.max(.05, p.vy); this.to('fly' + p.hitN, 2.5); S('fly', p.juggle >= 9 ? .97 : (this.v0 - p.vy) / (2 * this.v0)); return; }
     if (st === 'lie' || st === 'ko') { this.to('lie', 2); S('lie', p.t / 34); if (st === 'ko') P[FACE] = 1; return; }
     if (st === 'rise') { this.to('rise', 3); S('rise', p.t / R.rise); return; }
@@ -77,7 +77,7 @@ export class Fighter {
     this.old.set(this.out); this.think(p, f, o); this.from[ALL] = near(this.from[ALL], this.P[ALL]); this.k = Math.min(1, this.k + dt * 60 / this.len); const e = this.k * this.k * (3 - 2 * this.k); if (this.k < 1) mix(this.out, this.from, this.P, e); else this.out.set(this.P);
     this.old[ALL] = near(this.old[ALL], this.out[ALL]);
     const shake = f.stop > 0 && ['hit', 'fly', 'blocked'].includes(p.st) ? Math.sin(f.stop * 2.6) * .022 : 0; this.x0 = this.x1 ?? p.x; this.y0 = this.y1 ?? p.y; this.x1 = clamp(p.x + this.off[0], -R.wall, R.wall) + shake; this.y1 = p.y + this.off[1]; if (Math.abs(this.x1 - this.x0) > .8) { this.x0 = this.x1; }
-    if (p.face !== this.face) { this.old.set(this.out); this.fig.hung = 0; } this.face = p.face; this.yaw = this.yaw1; this.yaw1 += (this.want - this.yaw1) * (this.want === SIDE ? .45 : .16); this.flash *= .72; if (this.flash < .02) this.flash = 0; this.arm?.step(p, f);
+    if (p.face !== this.face) { this.old.set(this.out); this.fig.hung = 0; } this.face = p.face; this.yaw = this.yaw1; this.yaw1 += (this.want - this.yaw1) * (this.want === SIDE ? .45 : .16); this.flash *= .72; if (this.flash < .02) this.flash = 0; this.arm?.step(p, f); this.big = p.mv?.rank === 5;
   }
   // in the menus: stands and breathes. play() shows one blow or motion
   play(name, len = 60) { this.clip = { name, len, t: 0, act: !!M[this.who][name] }; }
@@ -88,7 +88,7 @@ export class Fighter {
   // al: 0 to 1, how far between the last two steps. dt: time since the last picture
   draw(al, dt) {
     const m = this.show, F = this.fig; mix(m, this.old, this.out, al); this.x = this.x0 + (this.x1 - this.x0) * al; this.y = this.y0 + (this.y1 - this.y0) * al;
-    this.o.position.x = this.x; this.o.scale.x = this.face; F.o.position.y = this.y; F.o.rotation.y = (this.yaw + (this.yaw1 - this.yaw) * al) * Math.PI / 180; if (F.tongue) F.tongue.to = this.catch; F.m.u.flash.value = this.flash; if (this.foe) this.room(m); if (this.arm?.up > .01) { const k = this.arm.up; m[RH] += (.36 - m[RH]) * k; m[RH + 1] += (1.42 - m[RH + 1]) * k; m[RH + 2] += (-.30 - m[RH + 2]) * k; } if (this.arm) m[AT.size + 1] = Math.min(m[AT.size + 1], .12); F.apply(m, Math.min(.05, dt)); this.arm?.draw(al);
+    this.o.position.x = this.x; this.o.scale.x = this.face; F.o.position.y = this.y; F.o.rotation.y = (this.yaw + (this.yaw1 - this.yaw) * al) * Math.PI / 180; if (F.tongue) F.tongue.to = this.catch; F.m.u.flash.value = this.flash; if (this.foe) this.room(m); if (this.arm?.up > .01) { const k = this.arm.up; m[RH] += (.36 - m[RH]) * k; m[RH + 1] += (1.42 - m[RH + 1]) * k; m[RH + 2] += (-.30 - m[RH + 2]) * k; } if (this.arm && !this.arm.off && !this.big) m[AT.size + 1] = Math.min(m[AT.size + 1], .12); F.apply(m, Math.min(.05, dt)); this.arm?.draw(al);
   }
   // the body of the other one is in the way: hands and feet stop at it, and hands that only wait share the space between the two
   room(m) {
