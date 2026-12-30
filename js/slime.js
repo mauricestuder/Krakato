@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Rig } from './rig.js';
 import { AT } from './pose.js';
 import { figureMats, hex, Splash, Streaks } from './ink.js';
+import { CODE } from './slimecore.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // ---- skeleton: broad shoulders, long arms ----
@@ -27,16 +28,20 @@ const LO = new Int32Array(MAXN), HI = new Int32Array(MAXN), CELLS = new Int32Arr
 const EA = Int32Array.of(0, 2, 4, 6, 0, 1, 4, 5, 0, 1, 2, 3), EB = Int32Array.of(1, 3, 5, 7, 2, 3, 6, 7, 4, 5, 6, 7);
 // for each way a cell can be cut: how many of its 12 edges, and which
 const CUTS = new Uint8Array(256 * 13); for (let m = 0; m < 256; m++) for (let q = 0; q < 12; q++) if ((m >> EA[q] & 1) !== (m >> EB[q] & 1)) CUTS[m * 13 + ++CUTS[m * 13]] = q;
+// the same sums as in build(), but made ready for the processor (build/slime.c): twice as fast, the same numbers. Until it is there, or in an old browser, build() does it
+let core = null; try { WebAssembly.instantiate(Uint8Array.from(atob(CODE), (c) => c.charCodeAt(0)), {}).then(({ instance: { exports: e } }) => { const b = e.memory.buffer, f = (T, p, n) => new T(b, p, n), MAX = 12000; f(Float64Array, e.exp(), EXP.length).set(EXP); f(Float64Array, e.log(), 4096).set(LOG); f(Uint8Array, e.cuts(), CUTS.length).set(CUTS); core = { build: e.build, points: e.points, balls: f(Float64Array, e.balls(), 256 * 14), pos: f(Float32Array, e.pos(), MAX * 3), nor: f(Float32Array, e.nor(), MAX * 3), a: f(Float32Array, e.a(), MAX * 4), idx: f(Uint16Array, e.idx(), MAX * 6) }; }, () => {}); } catch { /* old browser */ }
+export const slow = (on) => { if (on) core = null; return !core; };        // for the test
 class Blob {
   constructor(mats, max = 9000) {
     this.max = max; const g = this.g = new THREE.BufferGeometry();
-    this.pos = new Float32Array(max * 3); this.nor = new Float32Array(max * 3); this.a = new Float32Array(max * 4); this.rest = new Float32Array(max * 3); this.idx = new Uint16Array(max * 6);
-    for (const [k, x, n] of [['position', this.pos, 3], ['normal', this.nor, 3], ['a', this.a, 4], ['rest', this.rest, 3]]) { const at = new THREE.BufferAttribute(x, n); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, at); }
+    this.pos = new Float32Array(max * 3); this.nor = new Float32Array(max * 3); this.a = new Float32Array(max * 4); this.idx = new Uint16Array(max * 6);
+    for (const [k, x, n] of [['position', this.pos, 3], ['normal', this.nor, 3], ['a', this.a, 4]]) { const at = new THREE.BufferAttribute(x, n); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, at); } g.setAttribute('rest', g.attributes.position);
     const ix = new THREE.BufferAttribute(this.idx, 1); ix.setUsage(THREE.DynamicDrawUsage); g.setIndex(ix);
     this.meshes = mats.map((m) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; return o; });
   }
   // balls: [{ a, b, r1, r2, k (how softly it joins), dark, flat: [x, y, z] }]
   build(balls, cell = CELL, floor = 0, KK = .034) {
+    if (core && balls.length <= 256 && this.max <= 12000) { const c = core, B = c.balls; let i = 0; for (const { a, b, r1, r2, dark, fx, fy, fz, k } of balls) { B[i] = a.x; B[i + 1] = a.y; B[i + 2] = a.z; B[i + 3] = b.x; B[i + 4] = b.y; B[i + 5] = b.z; B[i + 6] = r1; B[i + 7] = r2; B[i + 8] = dark || 0; B[i + 9] = fx || 1; B[i + 10] = fy || 1; B[i + 11] = fz || 1; B[i + 12] = k || KK; B[i + 13] = fx || fy || fz ? 1 : 0; i += 14; } const q = c.build(balls.length, cell, floor, KK, this.max), n = c.points(); this.pos.set(c.pos.subarray(0, n * 3)); this.nor.set(c.nor.subarray(0, n * 3)); this.a.set(c.a.subarray(0, n * 4)); this.idx.set(c.idx.subarray(0, q)); return this.send(n, q); }
     let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9; const K = KK, REACH = KK * 3.5;
     for (const q of balls) { const r = Math.max(q.r1, q.r2) * Math.max(q.fx || 1, q.fy || 1, q.fz || 1) + KK * 2; for (const p of [q.a, q.b]) { x0 = Math.min(x0, p.x - r); y0 = Math.min(y0, p.y - r); z0 = Math.min(z0, p.z - r); x1 = Math.max(x1, p.x + r); y1 = Math.max(y1, p.y + r); z1 = Math.max(z1, p.z + r); } }
     y0 = Math.max(y0, floor - cell * 1.01); let h = cell, nx, ny, nz; for (;;) { nx = Math.ceil((x1 - x0) / h) + 2; ny = Math.ceil((y1 - y0) / h) + 2; nz = Math.ceil((z1 - z0) / h) + 2; if (nx * ny * nz < MAXN) break; h *= 1.1; }
@@ -72,7 +77,7 @@ class Blob {
       if (j <= jf) { const y = floor - (y0 + j * h); for (let o = o0, e = o0 + nx; o < e; o++) if (F[o] < y) F[o] = y; }
     }
     // one point in every cell the surface goes through, then squares between them
-    let nv = 0; const bk = .25 / (h * h), s2 = sz * 2, ty = sy * 2, { pos, nor, a, rest, idx, max } = this;
+    let nv = 0; const bk = .25 / (h * h), s2 = sz * 2, ty = sy * 2, { pos, nor, a, idx, max } = this;
     OFF[1] = 1; OFF[2] = sy; OFF[3] = sy + 1; OFF[4] = sz; OFF[5] = sz + 1; OFF[6] = sz + sy; OFF[7] = sz + sy + 1;
     for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) {
       const row = k * ny + j, i0 = Math.max(0, Math.min(LO[row], LO[row + 1], LO[row + ny], LO[row + ny + 1]) - 1), i1 = Math.min(nx - 2, Math.max(HI[row], HI[row + 1], HI[row + ny], HI[row + ny + 1])); if (i0 > i1) continue;
@@ -100,8 +105,11 @@ class Blob {
       const m = IN[c]; if (!m) continue; const f = m & 1, o = CELLS[c];
       for (let e = 0; e < 3; e++) { if ((m >> (1 << e) & 1) === f || q > lim) continue; const A = e === 0 ? sy : 1, B = e === 2 ? sy : sz, x = IDX[o - A - B], y = IDX[o - (e === 1 ? A : B)], z = IDX[o - (e === 1 ? B : A)]; if ((x | y | z) < 0) continue; if (f) { idx[q] = x; idx[q + 1] = y; idx[q + 2] = z; idx[q + 3] = z; idx[q + 4] = y; idx[q + 5] = c; } else { idx[q] = x; idx[q + 1] = z; idx[q + 2] = y; idx[q + 3] = y; idx[q + 4] = z; idx[q + 5] = c; } q += 6; }
     }
-    rest.set(pos.subarray(0, nv * 3));
-    const g = this.g; g.setDrawRange(0, q); for (const k of ['position', 'normal', 'a', 'rest']) { const at = g.attributes[k]; at.clearUpdateRanges?.(); at.addUpdateRange?.(0, nv * at.itemSize); at.needsUpdate = true; } g.index.clearUpdateRanges?.(); g.index.addUpdateRange?.(0, q); g.index.needsUpdate = true; this.points = nv;
+    this.send(nv, q);
+  }
+  // to the graphics card. rest is the same as position, so it goes there only once
+  send(nv, q) {
+    const g = this.g; g.setDrawRange(0, q); for (const k of ['position', 'normal', 'a']) { const at = g.attributes[k]; at.clearUpdateRanges?.(); at.addUpdateRange?.(0, nv * at.itemSize); at.needsUpdate = true; } g.index.clearUpdateRanges?.(); g.index.addUpdateRange?.(0, q); g.index.needsUpdate = true; this.points = nv;
   }
 }
 

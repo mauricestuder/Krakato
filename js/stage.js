@@ -18,6 +18,8 @@ for (const k of ['street', 'sewer', 'kitchen', 'casino', 'laser', 'vault', 'roof
 const ALSO = { city: 'city', guests: 'ring-crowd' };
 const pic = (n) => (IMG[n] ||= new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(() => ok(i)); i.onerror = () => { delete IMG[n]; no(new Error('Picture missing: ' + n)); }; i.src = new URL(`../img/${n}.webp`, import.meta.url); }));
 export const fetchPlace = async (place) => { const o = {}; await Promise.all(NEED[place].map(async (n) => { o[n] = await pic(ALSO[n] || `${place}-${n}`); })); return o; };
+// takes the pictures of a place off the graphics card. They go there again by themselves when it is drawn
+export const empty = (S) => S.o.traverse((o) => { o.material?.uniforms?.map?.value?.dispose?.(); });
 export class Stage {
   constructor(scene, name) { this.o = new THREE.Group(); scene.add(this.o); this.name = name; this.t = 0; this.move = []; this.cheer = 0; this.push = [0, 0]; }
   // a flat picture that stands in the world: w metres wide, its lower edge at y, centre at x
