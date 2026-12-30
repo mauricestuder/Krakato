@@ -10,8 +10,9 @@ for n in ('ring', 'temple', 'swamp'):
     line = nd.grey_closing(g, size=(11, 11)) - g; line = np.clip((line - 9) / 30, 0, 1); s = nd.gaussian_filter(a, (1.1, 1.1, 0)); e = np.sqrt(sum(nd.sobel(s[..., c], 0) ** 2 + nd.sobel(s[..., c], 1) ** 2 for c in range(3))); e = np.clip((e - 60) / 170, 0, .75)
     h, w = g.shape; y, x = np.mgrid[:h, :w]; R = np.random.default_rng(4); j = nd.gaussian_filter(R.normal(size=(h, w)), 14) * 60; soft = nd.gaussian_filter(g, 5); base = np.percentile(soft, 60); hat = np.clip(1.4 - np.abs(((x + y * .9 + j) % 9) - 4.5) * .9, 0, 1) * np.clip((base - soft) / 60, 0, 1) * .5 * (nd.gaussian_filter(R.normal(size=(h, w)), 2) * 5 + 1).clip(.3, 1)
     k = np.clip(np.maximum(np.maximum(line, e), hat), 0, 1)[..., None]; Image.fromarray((PAPER * (1 - k) + INK * k).astype('uint8')).save(f'{out}/{n}-ink.webp', quality=80, method=6)
-for w in ('quibbo', 'glubbok', 'rukko', 'quibbo-guard', 'glubbok-guard', 'rukko-guard', 'blingo'):
+for w in ('quibbo', 'glubbok', 'rukko', 'twizzy', 'quibbo-guard', 'glubbok-guard', 'rukko-guard', 'twizzy-guard', 'blingo'):
     for q in ('ok', 'hurt', 'tired', 'win'):
-        Image.open(f'{src}/{w}-{q}.png').save(f'{out}/{w}-{q}.webp', quality=88, method=6)
-ic = Image.new('RGBA', (280, 280), (0, 0, 0, 0)); d = Image.open(f'{src}/quibbo-ok.png'); ic.alpha_composite(d); ic.resize((64, 64), Image.LANCZOS).save(f'{out}/icon.png')
+        if os.path.exists(f'{src}/{w}-{q}.png'): Image.open(f'{src}/{w}-{q}.png').save(f'{out}/{w}-{q}.webp', quality=88, method=6)
+if os.path.exists(f'{src}/quibbo-ok.png'):
+    ic = Image.new('RGBA', (280, 280), (0, 0, 0, 0)); d = Image.open(f'{src}/quibbo-ok.png'); ic.alpha_composite(d); ic.resize((64, 64), Image.LANCZOS).save(f'{out}/icon.png')
 print({f: os.path.getsize(f'{out}/{f}') // 1024 for f in sorted(os.listdir(out))})

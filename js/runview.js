@@ -81,7 +81,7 @@ class Chase {
 }
 
 // ---- the figure ----
-const CYCLE = { quibbo: 2.15, glubbok: 1.75, rukko: 1.7 }, A = pose({}), B = pose({});
+const CYCLE = { quibbo: 2.15, glubbok: 1.75, rukko: 1.7, twizzy: 2.05 }, A = pose({}), B = pose({});
 function runPose(P, w, ph, k, t) {
   const heavy = w === 'rukko', goo = w === 'glubbok', s = Math.sin(ph * TAU), big = heavy ? .30 : goo ? .32 : .42, up = heavy ? .20 : goo ? .22 : .36; A.set(stance(w));
   A[HIP] = .05; A[HIP + 1] = -.10 + Math.abs(Math.cos(ph * TAU)) * (heavy ? .05 : .08); A[HIP + 2] = 0; A[HR] = -s * 10; A[HR + 1] = 8; A[CH] = s * (heavy ? 16 : 20); A[CH + 1] = heavy ? 26 : goo ? 20 : 24; A[HD] = -s * 6; A[HD + 1] = heavy ? 2 : -4;
@@ -100,6 +100,7 @@ export class Runner {
     else if (c?.k === 'roll') { F.to('roll', 3); sample(P, act(w, 'roll'), .5); this.roll += p.vx * p.face * 100; P[ALL] = this.roll % 360; }
     else if (p.low) { F.to('pool', 5); sample(P, act(w, 'puddle'), .5); P[HIP] += Math.sin(F.t * 14) * .03; }
     else if (c?.k === 'rise') { F.to('rise', 2); sample(P, act(w, 'geyser'), clamp(c.t / 7 - .2, -1, 1.6)); }
+    else if (c?.k === 'glide') { F.to('glide', 6); sample(P, state(w, 'jump'), .12); P[AT.goo + 1] = .25; P[ALL + 2] = Math.sin(F.t * 5) * 5; P[LF] += .10 + Math.sin(F.t * 7) * .06; P[RF] -= .06 + Math.sin(F.t * 7 + 1) * .06; P[HD + 2] += Math.sin(F.t * 3) * 12; }
     else if (!p.on) { F.to('air', 4); const j = RUNNER[w].jump; sample(P, state(w, 'jump'), clamp((j - p.vy) / (2.3 * j), .06, .92)); }
     else { F.to('ground', 4); F.idle(P); if (sp > .06) runPose(P, w, this.ph, clamp(sp * 1.5), F.t); if (p.land < 7) { const q = sample(B, state(w, 'land'), p.land / 6); mix(P, P, q, .55 * (1 - p.land / 7) * (sp > .3 ? .5 : 1)); } if (sp <= .06) F.want = 72; }
     if (c?.k !== 'roll') this.roll = 0; const a = F.from[ALL]; F.from[ALL] = a - Math.round((a - P[ALL]) / 360) * 360; F.k = Math.min(1, F.k + 1 / F.len); const e = F.k * F.k * (3 - 2 * F.k); if (F.k < 1) mix(F.out, F.from, P, e); else F.out.set(P); const o = F.old[ALL]; F.old[ALL] = o - Math.round((o - F.out[ALL]) / 360) * 360;

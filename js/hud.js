@@ -3,7 +3,7 @@ import { INK, brush, rnd, stroke, curve } from './pen.js';
 import { COL, blot, disc, frame, key, medal, power, swash } from './art.js';
 import { WHO, RULE } from './data.js'; import { CARDS } from './cards.js'; import { ARMS } from './arms.js'; import { cardOf, picture } from './cardart.js'; import { cap, caps, fixed, job } from './keys.js'; import { step1 } from './trainer.js';
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; }, W = 370, H = 90, A = 12, B = 352, clamp = (x) => Math.max(0, Math.min(1, x));
-const SHADE = { quibbo: ['#e9a63f', '#c97a2c', '#f8d284'], glubbok: ['#8bb23a', '#547842', '#cfe07a'], rukko: ['#d6588c', '#96345f', '#f4adc8'], quibbo2: ['#8f74d6', '#5d4699', '#cdbcf6'], glubbok2: ['#a77bd8', '#6a4a9c', '#dcc6f6'], rukko2: ['#5aa6d0', '#336f96', '#b5dcf0'], guard: ['#6d92d4', '#3d5a9c', '#b4ccf2'], don: ['#efb63a', '#b9762a', '#ffe89a'] };
+const SHADE = { quibbo: ['#e9a63f', '#c97a2c', '#f8d284'], glubbok: ['#8bb23a', '#547842', '#cfe07a'], rukko: ['#d6588c', '#96345f', '#f4adc8'], quibbo2: ['#8f74d6', '#5d4699', '#cdbcf6'], glubbok2: ['#a77bd8', '#6a4a9c', '#dcc6f6'], rukko2: ['#5aa6d0', '#336f96', '#b5dcf0'], twizzy: ['#4f8fc0', '#2c5584', '#a9d8ee'], twizzy2: ['#d0616f', '#8c3446', '#f3b4b8'], guard: ['#6d92d4', '#3d5a9c', '#b4ccf2'], don: ['#efb63a', '#b9762a', '#ffe89a'] };
 // one painted bar. It starts at the head and gets shorter towards it
 class Bar {
   constructor(cv, who, flip) {

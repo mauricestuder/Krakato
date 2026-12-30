@@ -116,7 +116,7 @@ export const sfx = {
   deflate(d) { for (let i = 0; i < 12; i++) tone(520 - i * 26 + (i % 2) * 90, d / 12 + .02, { type: 'sawtooth', vol: .07, to: 420 - i * 24 + (i % 3) * 60, cut: 1700, at: i * d / 12 }); noise(d, { f: 1500, to: 420, vol: .30, q: 1.6, a: .03 }); glorp(120, .24, .24, { to: 80, at: d - .1 }); },
   // ---- on the way through the story ----
   // somebody says something: a few syllables in their voice
-  talk(w) { const f = [300, 170, 95, 130][w]; for (let i = 0; i < 6; i++) voice(f * r(.85, 1.25), r(.06, .11), { vol: .035, form: [[r(400, 800), 1], [r(1000, 1700), .5]], at: i * .11 + r(0, .03), a: .012 }); },
+  talk(w) { const f = [300, 170, 95, 230, 130][w]; for (let i = 0; i < 6; i++) voice(f * r(.85, 1.25), r(.06, .11), { vol: .035, form: [[r(400, 800), 1], [r(1000, 1700), .5]], at: i * .11 + r(0, .03), a: .012 }); },
   alarm() { for (let i = 0; i < 4; i++) { tone(620, .34, { type: 'triangle', vol: .05, to: 880, at: i * .8, a: .05, wet: .3 }); tone(880, .34, { type: 'triangle', vol: .05, to: 620, at: i * .8 + .4, a: .05, wet: .3 }); } },
   coin(n = 0) { const f = 988 * 2 ** ([0, 2, 4, 7, 9, 12][Math.min(5, n)] / 12); tone(f, .07, { type: 'triangle', vol: .11 }); tone(f * 1.335, .22, { type: 'triangle', vol: .11, at: .06, wet: .2 }); },
   stomp(who) { thump(130, .16, .6); noise(.09, { f: 700, to: 240, vol: .4, q: .9 }); if (who === 'flyer') noise(.22, { f: 900, to: 260, vol: .2, q: 5 }); else tone(340, .16, { type: 'triangle', vol: .16, to: 120, at: .02 }); },
@@ -135,3 +135,29 @@ export const sfx = {
   ko(stone) { thump(58, 1.3, .9); tone(50, 1.4, { vol: .5, to: 25, wet: .4 }); crack(2600, .5, 0, .07); noise(.9, { f: 1100, to: 110, vol: .24, wet: .6 }); for (const f of [110, 165, 233]) tone(f, 1.1, { type: 'sawtooth', vol: .06, to: f * .5, cut: 1300, wet: .5, at: .03 }); if (stone) tone(98, 2, { vol: .12, wet: .5 }); }, brush() { noise(.24, { f: 1100, to: 2300, vol: .20, q: .8, a: .04 }); },
   perfect() { [587, 740, 880, 1175, 1480].forEach((f, i) => tone(f, .5, { type: 'triangle', vol: .12, at: i * .07, wet: .4 })); }, win() { [294, 370, 440, 587].forEach((f, i) => { tone(f, .4, { type: 'triangle', vol: .15, at: i * .1, wet: .4 }); tone(f, .16, { type: 'sawtooth', vol: .04, at: i * .1, cut: 1800 }); thump(100, .1, .16, i * .1); }); for (const f of [294, 440, 587, 740]) tone(f, .9, { type: 'triangle', vol: .07, at: .44, wet: .5 }); }, lose() { [294, 277, 220].forEach((f, i) => tone(f, .4, { type: 'triangle', vol: .14, at: i * .17, wet: .4 })); tone(147, .9, { type: 'triangle', vol: .14, to: 110, at: .52, wet: .4 }); },
 };
+
+// ---- the puppet: wood on wood, a creak in the joints, the jaw that claps, and a music box that is a little out of tune ----
+const knock = (f, vol, at = 0) => { tone(f, .08, { type: 'triangle', vol: vol * 1.1, to: f * .80, at, a: .001 }); tone(f * 2.76, .035, { vol: vol * .35, at, a: .001 }); crack(f * 3.4, vol * .7, at, .022); };
+const clack = (vol, at = 0) => { knock(760, vol, at); knock(980, vol * .8, at + .055); };
+const rattle = (n, vol, at = 0, span = .3) => { for (let i = 0; i < n; i++) knock(r(420, 1050), vol * r(.4, 1), at + span * (i + r(0, .7)) / n); };
+const creak = (d, vol, at = 0, up = 1.35) => { const f = r(230, 290), n = Math.round(d * 46); for (let i = 0; i < n; i++) crack(1000 + i / n * 500 * up, vol * r(.3, .8) * Math.sin((i + 1) / (n + 1) * 3.14), at + i / n * d, .012); tone(f, d, { type: 'sawtooth', vol: vol * .35, to: f * up, cut: 1300, at, a: d * .3 }); };
+const box = (notes, vol, at = 0, gap = .13) => notes.forEach((f, i) => { const o = f * (1 + (i % 3 - 1) * .011); tone(o, .7, { vol, at: at + i * gap, a: .002, wet: .35 }); tone(o * 3.01, .16, { vol: vol * .35, at: at + i * gap, a: .001, wet: .2 }); });
+const thread = (f, vol, at = 0) => { tone(f, .28, { type: 'triangle', vol, to: f * .97, at, a: .001, wet: .2 }); tone(f * 2.01, .14, { vol: vol * .5, at, a: .001 }); };
+const TUNE = [1175, 988, 1175, 1480, 1319, 1109];
+const WOOD = {
+  effort: [1, (w) => { creak([0, .07, .11, .20][w], [0, .18, .26, .40][w]); if (w > 1) clack(.14 * w, .06); }], hurt: [1, (w) => { rattle(1 + w * 2, .16 + w * .07, .02, .10 + w * .05); if (w > 1) creak(.16, .24, .1, .7); }],
+  faint: [0, () => { creak(.5, .36, 0, .5); rattle(9, .30, .35, .5); box([880, 740, 523], .09, .5, .22); }], greet: [0, (_, at = 0) => { box([1175, 1480, 1319, 988], .13, at, .12); clack(.34, at + .56); }],
+  whoosh: [1, (w, _, leg) => { const d = [0, .10, .15, .24][w] * (leg ? 1.25 : 1); noise(d, { f: 620 - w * 40, to: 2300 - w * 240, vol: [0, .38, .52, .74][w], q: 1.5, a: d * .5 }); rattle(w, .10 + w * .03, 0, d); }],
+  hit: [1, (w, _, leg) => { const k = [0, .62, .95, 1.35][w], p = r(.92, 1.08); crack((leg ? 1500 : 2300) * p, .36 * k); thump((leg ? 125 : 160) * p, .14, .52 * k); knock(540 * p, .42 * k, .004); knock(390 * p, .30 * k, .02); if (w > 1) rattle(w * 2, .13 * k, .05, .22); if (w > 2) { thump(74, .5, .6, .01); noise(.35, { f: 800, to: 180, vol: .22, wet: .5, at: .02 }); } }],
+  block: [1, (w) => { const k = [0, .8, 1, 1.25][w]; knock(610, .40 * k); knock(450, .32 * k, .025); thump(150, .09, .34 * k); }], grab: [0, () => { noise(.10, { f: 1500, to: 600, vol: .34, q: .8 }); clack(.34); }], lift: [0, () => { creak(.36, .44); tone(200, .34, { type: 'triangle', vol: .10, to: 640, a: .05 }); }],
+  fling: [0, () => { noise(.24, { f: 2000, to: 380, vol: .50, q: 1.1, a: .04 }); thread(330, .20); clack(.4, .05); }], slam: [0, (_, stone) => { floor(stone, 1.4); rattle(10, .34, .01, .35); thump(60, .6, .6); noise(.4, { f: 900, to: 140, vol: .22, wet: .6 }); }],
+  step: [0, (_, stone) => { knock(r(330, 420), .17); if (maybe(.35)) knock(r(700, 900), .06, .05); if (stone) crack(2300, .07); }], jump: [0, () => { thread(294, .16); noise(.13, { f: 500, to: 1300, vol: .16, a: .03 }); rattle(2, .10, .04, .1); }],
+  land: [0, (_, stone) => { floor(stone, .45); knock(390, .26); knock(330, .20, .04); }], fall: [0, (_, stone) => { floor(stone, .8); rattle(8, .32, .01, .28); }], rise: [0, () => { thread(247, .16); creak(.3, .26, .04); rattle(3, .12, .16, .2); }],
+  crouch: [0, () => creak(.12, .20, 0, .8)], dash: [0, (_, stone) => { noise(.2, { f: 700, to: 1800, vol: .28, q: 1, a: .05 }); thread(392, .10); if (stone) crack(2200, .06); }],
+  super: [0, () => { thump(52, .7, .8); crack(2600, .4, 0, .05); noise(.45, { f: 400, to: 3200, vol: .30, q: .8, a: .2, wet: .3 }); box(TUNE, .13, .05, .09); creak(.5, .4, .1); clack(.4, .62); }],
+};
+for (const k in WOOD) { const [at, f] = WOOD[k], old = sfx[k]; sfx[k] = (...a) => (a[at] === 3 ? f(...a) : old(...a)); }
+Object.assign(sfx, {
+  strum() { thread(262, .20); thread(311, .14, .05); creak(.2, .2); }, lasso() { noise(.24, { f: 900, to: 2600, vol: .40, q: 2, a: .08 }); thread(523, .14, .08); }, loop() { noise(.08, { f: 1300, to: 500, vol: .26, q: 1 }); thread(220, .16); }, pluck() { noise(.10, { f: 2600, to: 900, vol: .36, q: 2 }); thread(740, .26); thread(370, .24, .04); clack(.3, .1); },
+  heap() { rattle(9, .34, .02, .26); creak(.2, .2, 0, .6); thread(150, .14); }, dance(i) { box([TUNE[i], TUNE[i] * .749], .15, 0, .06); rattle(3, .20, .02, .12); thump(110, .1, .3, .2); }, clack(k = 1, at = 0) { clack(.4 * k, at); }, creak(d = .3, k = 1) { creak(d, .4 * k); }, musicbox(n = 4, at = 0) { box(TUNE.slice(0, n), .14, at, .13); }, rattle(n = 8, k = 1) { rattle(n, .34 * k); },
+});

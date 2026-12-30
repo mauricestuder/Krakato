@@ -1,6 +1,6 @@
 // node krakato/test/cards.mjs [fights] : the bots fight with every card. Is it fair, is it short enough, and does the card really change something?
 import { newFight, step, newRound, winner } from '../js/sim.js'; import { Brain } from '../js/ai.js'; import { CARDS, DECK, DUEL, draw } from '../js/cards.js'; import { spawn } from 'child_process'; import { cpus } from 'os';
-const N = +(process.argv[2] || 300), ONE = process.argv[3], PAIRS = [['quibbo', 'glubbok'], ['quibbo', 'rukko'], ['glubbok', 'rukko']];
+const N = +(process.argv[2] || 300), ONE = process.argv[3], ALL = ['quibbo', 'glubbok', 'rukko', 'twizzy'], PAIRS = ALL.flatMap((a, i) => ALL.slice(i + 1).map((b) => [a, b]));
 if (!ONE) {
   const jobs = ['', ...DECK], out = {}; let bad = 0; await Promise.all(Array.from({ length: cpus().length }, async () => { while (jobs.length) { const c = jobs.shift(); await new Promise((ok) => { const p = spawn(process.execPath, [process.argv[1], N, c || 'none']); let t = ''; p.stdout.on('data', (d) => { t += d; }); p.stderr.on('data', (d) => { t += d; }); p.on('close', (e) => { if (e) bad++; out[c] = t; ok(); }); }); } }));
   for (const c of ['', ...DECK]) process.stdout.write(out[c]);

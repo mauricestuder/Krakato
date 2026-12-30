@@ -24,6 +24,7 @@ export class View {
     // a super move begins: closer to whoever does it
     if (f.dark > 0) { x = lerp(x, (f.by ? B : A).x, .6); h *= this.wide > 1 ? 1 : (f.by ? B : A).kind ? .95 : tall ? .84 : .78; k = 1 - Math.exp(-dt * 11); }
     if (f.opt?.arms && f.phase === 'fight') for (const p of f.p) if (p.A?.fall && p.st === 'air') h = Math.max(h, Math.min(6, p.y + 4.3));        // there must be room for the open umbrella
+    if (f.phase === 'fight' && f.dark <= 0 && f.p) for (const p of f.p) if (p.hung && p.st === 'throw' || p.mv?.seq[p.seg]?.hung && p.st === 'attack' && p.t > 8 && p.t < 74) h = Math.max(h, 5.3);        // the cross comes from high above
     h *= this.wide;        // the tutorial has a card above the heads
     const lim = Math.max(0, R.wall + 1.75 + (this.side ? 1 : 0) - h * asp / 2); x = Math.max(-lim, Math.min(lim, x)); if (snap) k = 1; this.x = lerp(this.x, x, k); this.h = lerp(this.h, h, h > this.h ? Math.min(1, k * 1.8) : k); y = this.h * .5 - .52; this.y = y + 0;
     this.shake *= Math.exp(-dt * 9); this.kick *= Math.exp(-dt * 8); this.place();
