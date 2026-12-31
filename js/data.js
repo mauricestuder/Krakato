@@ -77,7 +77,7 @@ export const WHO = {
   },
   // the trickster: long arms, light blows, and nothing comes when you expect it
   twizzy: {
-    name: 'Twizzy', kind: 'Puppet', hp: 99, pow: 1.03, ice: 1.09, walk: .049, super: ['The Big Hand', 'It lifts them on strings. Leave its shadow.'], jump: .208, leap: .060, dash: .120, back: .112, wide: .27, tall: 1.90, crouch: 1.02, bent: 1.24, stats: { speed: 4, power: 2, reach: 4 }, special: [['Puppet String', 'A loop on the floor. Jump over it, or it pulls you in.'], ['Limp', 'Falls down, then kicks up. Kick low or block.']],
+    name: 'Twizzy', kind: 'Puppet', hp: 99, pow: 1.03, cards: { ice: 1.09, moon: 1.05 }, walk: .049, super: ['The Big Hand', 'It lifts them on strings. Leave its shadow.'], jump: .208, leap: .060, dash: .120, back: .112, wide: .27, tall: 1.90, crouch: 1.02, bent: 1.24, stats: { speed: 4, power: 2, reach: 4 }, special: [['Puppet String', 'A loop on the floor. Jump over it, or it pulls you in.'], ['Limp', 'Falls down, then kicks up. Kick low or block.']],
     say: ['Clack. That was a joke.', 'Who holds my strings? Nobody. I looked.', 'You dance well. For a beginner.'],
     moves: {
       lp: mv(blow(5, 3, 9, 4, { plus: 4, gives: 0, go: .05 }), L), mp: mv(blow(8, 4, 12, 7, { plus: 4, gives: -4, go: .12, push: .05 }), M), hp: mv(blow(14, 4, 20, 11, { plus: 4, gives: -10, go: .28, push: .07, over: 1 }), H),

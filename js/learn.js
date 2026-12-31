@@ -1,5 +1,6 @@
 // What the adaptive enemy knows about the player. It counts what somebody does in which situation, and which of its own attacks work against them.
 // Old things fade, so whoever changes their style is learned anew. The data is plain numbers, kept in the browser, one set for each fighter the player takes.
+// own: how well its own blows work, separately for each fighter the computer takes, because the same button is another blow there
 import { WHO } from './data.js';
 const kind = (id, b) => (id === 'th' || id === 'sp' || id === 'dsp' || id === 'su' ? id : id[0] === 'j' ? 'air' : b?.low ? 'low' : b?.w > 2 ? 'hard' : 'high');
 // how fast old things fade, and after how much of one situation it is sure
@@ -7,12 +8,12 @@ const FADE = .94, SURE = 5;
 export const fresh = () => ({ n: 0, on: {}, own: {}, def: { block: 0, open: 0 } });
 export class Learner {
   // i: which fighter the computer is. d: what it already knows
-  constructor(i, d) { this.i = i; this.d = d?.on && d.own && d.def ? d : fresh(); this.back = -99; this.held = -99; }
+  constructor(i, d) { this.i = i; this.d = d?.on && d.own && d.def ? d : fresh(); for (const k in this.d.own) if (Array.isArray(this.d.own[k])) delete this.d.own[k];        /* from before 8.2 */ this.back = -99; this.held = -99; }
   // near, middle or far, and whether the player has just got up or has just blocked: people like to do the same thing there
   where(f) { const d = Math.abs(f.p[0].x - f.p[1].x); return f.t - this.back < 30 ? 'up' : f.t - this.held < 30 ? 'held' : d < 1.6 ? 'near' : d < 2.6 ? 'mid' : 'far'; }
   // once for every step
   see(f) {
-    const me = f.p[this.i], you = f.p[1 - this.i], D = this.d; if (this.f !== f || f.t < this.t) { this.f = f; this.back = this.held = -99; this.try = null; } this.t = f.t;
+    const me = f.p[this.i], you = f.p[1 - this.i], D = this.d; if (this.f !== f || f.t < this.t) { this.f = f; this.back = this.held = -99; this.try = null; } this.t = f.t; this.own = (D.own[me.who] ||= {});
     for (const e of f.ev) {
       if (e.i === you.i && (e.k === 'move' || e.k === 'jump')) { const k = e.k === 'jump' ? 'jump' : kind(e.id, you.M[e.id].seq[0]); if (k !== 'air') { const o = (D.on[this.spot || 'mid'] ||= {}); for (const q in o) o[q] *= FADE; o[k] = (o[k] || 0) + 1; D.n++; } }
       if (e.k === 'move' && e.i === me.i) { this.score(0); this.try = { id: e.id, got: 0 }; }
@@ -23,9 +24,9 @@ export class Learner {
     if (this.try && me.st === 'free' && you.st === 'free') this.score();
   }
   // was the last attack a good idea?
-  score() { const q = this.try; if (!q) return; this.try = null; const o = (this.d.own[q.id] ||= [0, 0]); o[0] = o[0] * .93 + 1; o[1] = o[1] * .93 + q.got; }
+  score() { const q = this.try; if (!q) return; this.try = null; const o = (this.own[q.id] ||= [0, 0]); o[0] = o[0] * .93 + 1; o[1] = o[1] * .93 + q.got; }
   // how much better or worse than usual this attack of its own works: .35 to 2.4
-  worth(id) { const o = this.d.own[id]; if (!o || o[0] < 1.5) return 1; const v = (o[1] / o[0]) / 7, k = Math.min(1, o[0] / 5); return Math.max(.35, Math.min(2.4, 1 + v * .9 * k - .18 * k)); }
+  worth(id) { const o = this.own?.[id]; if (!o || o[0] < 1.5) return 1; const v = (o[1] / o[0]) / 7, k = Math.min(1, o[0] / 5); return Math.max(.35, Math.min(2.4, 1 + v * .9 * k - .18 * k)); }
   // what they will probably do now: [kind, how sure 0 to 1]
   guess() { const o = this.d.on[this.spot]; if (!o) return ['', 0]; let s = 0, b = ''; for (const k in o) { s += o[k]; if (!b || o[k] > o[b]) b = k; } return [b, o[b] / s * Math.min(1, s / SURE)]; }
   // how much they like something in this situation, 0 to 1

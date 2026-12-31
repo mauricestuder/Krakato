@@ -13,7 +13,7 @@ export function fighter(who, i, opt = {}) {
 // opt.card: a card fight with the rule of this card, see cards.js. C: its numbers, in a normal fight there are none
 export function newFight(a, b, opt = {}) {
   const C = CARDS[opt.card] || {}, duel = CARDS[opt.card] ? { hp: DUEL.hp, pow: C.pow } : 0, f = { p: [fighter(a, 0, duel || opt.a), fighter(b, 1, duel || opt.b)], opt, C, need: duel ? DUEL.wins : opt.arms ? MATCH.wins : R.wins, grav: R.gravity * (C.grav || 1), wall: R.wall, seed: (opt.seed || 1) | 0, round: 0, ev: [], t: 0 };
-  if (duel) for (const p of f.p) { p.M = movesWith(p.who, p.M, opt.card); if (C.slip) p.pow *= p.d.ice || 1; if (C.jump) p.d = { ...p.d, jump: p.d.jump * C.jump }; } newRound(f); return f;
+  if (duel) for (const p of f.p) { p.M = movesWith(p.who, p.M, opt.card); p.pow *= p.d.cards?.[opt.card] || 1; if (C.jump) p.d = { ...p.d, jump: p.d.jump * C.jump }; } newRound(f); return f;
 }
 // a weapon in the right hand, for this round. arm: see arms.js, or nothing
 export function take(p, arm) { p.arm = ARMS[arm] ? arm : ''; p.A = ARMS[arm] || {}; p.M = armed(p.who, MOVES[p.who], arm); }
