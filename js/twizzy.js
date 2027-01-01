@@ -42,7 +42,7 @@ const PAINT = `
     if (dye < -.5) c = other(c, -dye);
     if (duo > .5) return tone > .52 ? vec3(1., .965, .875) : vec3(.10, .086, .075);
     c = mix(c * tint, air, airK);
-    if (paint < .999) { vec3 pc = vec3(.961, .933, .890) * mix(.90, 1.02, band(tone, .42)); float e = (vW.x * .8 + vW.y * .6 - sweep.x) / sweep.y + (ns(vW * vec3(9., 34., 9.)) - .5) * .22; c = mix(pc, c, band(paint * 1.4 - .2, e)); }
+    if (paint < .999) { vec3 pc = pencil(tone); float e = (vW.x * .8 + vW.y * .6 - sweep.x) / sweep.y + (ns(vW * vec3(9., 34., 9.)) - .5) * .22; c = mix(pc, c, band(paint * 1.4 - .2, e)); }
     return mix(c, vec3(1., .98, .93), flash);
   }`;
 export const THREAD = `void main(){ float t = dot(normalize(vN), light) * .5 + .5; gl_FragColor = vec4(finish(${hex('#efe4c8')}, t), 1.); }`;
