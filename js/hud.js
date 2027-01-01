@@ -73,7 +73,7 @@ export class Hud {
   tipOff() { this.tp?.classList.add('off'); }
   update(dt) {
     const f = this.f; if (!f) return; this.t += dt; f.p.forEach((p, i) => { this.bars[i].set(clamp(p.hp / p.max)); this.bars[i].draw(dt, this.t); const w = Math.round(clamp(p.power) * 100) / 100; if (w !== this.pw[i]) { this.pw[i] = w; this.power[i].style.setProperty('--p', w); this.power[i].classList.toggle('ready', w >= 1); } this.hurt[i] = Math.max(0, this.hurt[i] - dt); this.ct[i] -= dt; if (this.ct[i] < 0) this.combos[i].classList.remove('on'); this.face(i, f.phase === 'over' && f.win === i && f.pt > 40 ? 'win' : this.hurt[i] > 0 || p.st === 'ko' ? 'hurt' : p.hp / p.max < .3 ? 'tired' : 'ok'); });
-    const s = this.train ? '∞' : Math.ceil(f.time / 60); if (s !== this.sec) { this.sec = s; this.num.textContent = s; this.clock.classList.toggle('low', !this.train && s <= 10 && f.phase === 'fight'); }
+    const s = this.train ? '∞' : Math.ceil(f.time / 60); if (s !== this.sec) { this.sec = s; this.num.textContent = s; this.clock.classList.toggle('low', !this.train && s <= (f.comic ? 3 : 10) && f.phase === 'fight'); }
   }
   end() { this.o.hidden = true; this.o.innerHTML = ''; this.f = null; this.bars = null; clearTimeout(this.st); }
 }

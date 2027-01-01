@@ -37,19 +37,21 @@ const VERT = (skin, hull) => `
 
 const HEAD = `
   varying vec3 vN, vR, vW; varying vec4 vA;
-  uniform vec3 light, tint, air; uniform float airK, paint, flash, seed, time, duo, dye; uniform vec2 sweep;
+  uniform vec3 light, tint, air, pen; uniform float airK, paint, flash, seed, time, duo, dye; uniform vec2 sweep;
   ${COMMON}
   // not coloured in yet: only paper with a hint of shadow. paint 0 to 1 colours it in with a rough brush, from left to right
   // the second one of the same fighter: all colours turn around the colour wheel, the same way as hue-rotate() in style.css turns the heads
   vec3 other(vec3 c, float d){ float a = d * .0174533, k = cos(a), s = sin(a); return clamp(vec3(
     dot(c, vec3(.213 + k * .787 - s * .213, .715 - k * .715 - s * .715, .072 - k * .072 + s * .928)), dot(c, vec3(.213 - k * .213 + s * .143, .715 + k * .285 + s * .140, .072 - k * .072 - s * .283)), dot(c, vec3(.213 - k * .213 - s * .787, .715 - k * .715 + s * .715, .072 + k * .928 + s * .072))), 0., 1.); }
+  // a figure in pencil (the past in a comic fight) is hatched with its colour, closer where it is dark. With a pen like the paper this is the plain sketch
+  vec3 pencil(float tone){ float h = abs(fract((vW.x * .8 + vW.y * .6) * 21. + ns(vW * 5.) * .7) - .5) * 2.; return mix(${hex(PAPER)}, pen, clamp(.34 + .9 * step(h, mix(.85, .30, smoothstep(.15, .8, tone))), 0., 1.)) * mix(.90, 1.02, band(tone, .42)); }
   vec3 finish(vec3 c, float tone){
     if (dye < -.5) c = other(c, -dye);
     // a guard: green skin turns blue, trousers and stone turn navy
     if (dye > .5) { float l = dot(c, vec3(.3, .59, .11)), g = smoothstep(.0, .07, c.g - max(c.r * .94, c.b)), o = smoothstep(.10, .20, c.r - c.g) * (1. - g), s = smoothstep(.22, .10, c.r - c.b) * step(c.b, c.r) * (1. - g) * step(l, .68); c = mix(c, vec3(.52, .76, 1.18) * (l * 1.02 + .03), g); c = mix(c, vec3(.42, .46, .92) * (l * 1.10 + .10), max(o, 0.) * step(c.b, c.g + .1) * step(c.g, .52)); if (dye > 1.5) c = mix(c, vec3(.74, .88, 1.16) * l, s); }
     if (duo > .5) return tone > .52 ? vec3(1., .965, .875) : vec3(.10, .086, .075);        // the frozen picture of a knockout
     c = mix(c, c * tint, 1.); c = mix(c, air, airK);
-    if (paint < .999) { vec3 pc = ${hex(PAPER)} * mix(.90, 1.02, band(tone, .42)); float e = (vW.x * .8 + vW.y * .6 - sweep.x) / sweep.y + (ns(vW * vec3(9., 34., 9.)) - .5) * .22; c = mix(pc, c, band(paint * 1.4 - .2, e)); }
+    if (paint < .999) { vec3 pc = pencil(tone); float e = (vW.x * .8 + vW.y * .6 - sweep.x) / sweep.y + (ns(vW * vec3(9., 34., 9.)) - .5) * .22; c = mix(pc, c, band(paint * 1.4 - .2, e)); }
     return mix(c, vec3(1., .98, .93), flash);
   }`;
 
@@ -89,7 +91,7 @@ const HULL = `varying vec3 vN, vR, vW; varying vec4 vA; uniform vec3 air; unifor
 // what is under this height in the world is not drawn (somebody who is stuck in the floor)
 const cut = (s) => s.replace(/void main\(\)\s*\{/, 'uniform float cut; void main(){ if (vW.y < cut) discard;');
 export function figureMats(own, bones = 0, frag = QUIBBO) {
-  const u = { ...world, line: { value: .0125 }, paint: { value: 1 }, dye: { value: 0 }, flash: { value: 0 }, seed: { value: 0 }, sweep: { value: new THREE.Vector2(-1, 2.4) }, ...own }, defines = bones ? { BONES: bones } : {};
+  const u = { ...world, line: { value: .0125 }, paint: { value: 1 }, pen: { value: new THREE.Color().setStyle(PAPER, THREE.LinearSRGBColorSpace) }, dye: { value: 0 }, flash: { value: 0 }, seed: { value: 0 }, sweep: { value: new THREE.Vector2(-1, 2.4) }, ...own }, defines = bones ? { BONES: bones } : {};
   const fill = new THREE.ShaderMaterial({ uniforms: u, defines, vertexShader: VERT(bones, false), fragmentShader: cut(HEAD + frag), side: THREE.DoubleSide });
   const hull = new THREE.ShaderMaterial({ uniforms: u, defines, vertexShader: VERT(bones, true), fragmentShader: cut(HULL), side: THREE.BackSide });
   return { fill, hull, u };
