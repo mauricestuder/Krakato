@@ -55,8 +55,6 @@ export class FX {
   }
   // o: size, life, grow, turn, vx, vy, g (falls), frames, flip
   add(map, x, y, o = {}) { const q = this.pool[this.n = (this.n + 1) % this.pool.length], a = Array.isArray(map) ? map : [map]; Object.assign(q, { t: -(o.wait || 0), life: o.life || .2, map: a, x, y, size: o.size || 1, grow: o.grow ?? .25, vx: o.vx || 0, vy: o.vy || 0, g: o.g || 0, spin: o.spin || 0, r: o.turn ?? this.R() * 6.283, sx: o.flip ? -1 : 1, z: o.z ?? .9, anim: o.anim, wide: o.wide || 1, flat: 0, along: o.along }); q.m.material.uniforms.map.value = a[0]; q.m.material.depthTest = !!o.depth; q.m.visible = false; return q; }
-  // the past of a comic fight needs more of everything that flies. n: how many fighters there are
-  more(n) { while (this.trails.length < n) { this.trails.push(new Trail(this.o)); this.rocks.push(new Rock(this.o)); this.strings.push(new Strings(this.o)); const m = this.waves[0].clone(); m.material = shader(this.T.wave[0]); m.visible = false; this.waves.push(m); this.o.add(m); } }
   get textures() { return Object.values(this.T).flat(); }
   one(list) { return list[Math.floor(this.R() * list.length)]; }
   // two: the one who is hit wears the second colours
@@ -87,7 +85,7 @@ export class FX {
     if (this.night.visible) { this.nt += dt; const u = this.night.material.uniforms, a = this.nt / .12, b = (this.nl - this.nt) / .13; u.open.value = Math.min(1, a, b); u.t.value = this.calm ? 0 : this.nt; if (b <= 0) this.night.visible = false; }
     for (const q of this.pool) { if (q.life <= 0) continue; q.t += dt; const u = q.t / q.life; if (u < 0) continue; if (u >= 1) { q.life = 0; q.m.visible = false; continue; } q.m.visible = true; q.x += q.vx * dt; q.vy -= q.g * dt; q.y += q.vy * dt; if (q.g && q.y < .03) { q.y = .03; q.vx = q.vy = 0; } q.vx *= 1 - 2 * dt; const s = q.size * (1 + q.grow * (1 - (1 - u) ** 3)); if (q.anim) q.m.material.uniforms.map.value = q.map[Math.min(q.map.length - 1, Math.floor(u * q.map.length))]; q.m.position.set(q.x, q.y, q.z); const shrink = q.g ? 1 - u * .5 : 1; q.m.scale.set(s * q.sx * shrink, s * shrink * (q.flat || 1), 1); q.m.rotation.z = q.along ? Math.atan2(q.vy, q.vx || .001) - 1.571 : q.r; }
   }
-  clear() { for (const s of this.strings) s.hide(); this.night.visible = false; for (const r of this.rocks) r.o.visible = false; for (const m of this.waves) m.visible = false; for (const q of this.pool) { q.life = 0; q.m.visible = false; } for (const t of this.trails) t.p.length = 0; }
+  clear() { for (const s of this.strings) s.hide(); this.night.visible = this.rocks[0].o.visible = this.rocks[1].o.visible = false; for (const m of this.waves) m.visible = false; for (const q of this.pool) { q.life = 0; q.m.visible = false; } for (const t of this.trails) t.p.length = 0; }
   // the stone of the golem flies: where the fight says that it hits
   stone(i, F, p) {
     const o = this.rocks[i].o, b = p.st === 'attack' ? blowOf(p) : null, t = b?.run ? p.t - b.s : -1, s = b?.run && blowBox(p, SELF); o.visible = !!s && t >= 0 && t < b.a && !s.done; if (!o.visible) return; this.rocks[i].m.u.dye.value = Math.min(0, F.fig.m.u.dye.value);
