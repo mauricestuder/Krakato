@@ -18,7 +18,7 @@ export class View {
   hit(k, dir = 0) { if (this.calm) k *= .25; this.shake = Math.max(this.shake, k); this.kick += dir * k * .07; }
   // f: the fight, A and B: Fighter
   follow(dt, f, A, B, snap) {
-    this.t += dt; const asp = this.cam.aspect, gap = Math.abs(A.x - B.x), high = Math.max(A.y, B.y); let x = (A.x + B.x) / 2, tall = asp < 1.2, flat = [A, B].some((q) => ['fly', 'lie', 'rise', 'ko'].includes(q.st)) ? .9 : 0, h = Math.max(3.35, tall ? Math.min(9.6, (gap + 2.1 + flat) / asp) : (gap + 2.9) / asp, 2.9 + high * (f.C?.grav ? 1.2 : .7)), y, k = 1 - Math.exp(-dt * 6);
+    this.t += dt; const asp = this.cam.aspect, gap = Math.abs(A.x - B.x), high = Math.max(A.y, B.y); let x = (A.x + B.x) / 2, tall = asp < 1.2, flat = [A, B].some((q) => ['fly', 'lie', 'rise', 'ko'].includes(q.st)) ? .9 : 0, h = Math.max(3.35, tall ? Math.min(9.6, (gap + 2.1 + flat) / asp) : (gap + 2.9) / asp, 2.9 + high * (f.C?.grav ? 1.2 : A.y > .6 !== B.y > .6 && (A.st === 'fly' || B.st === 'fly') ? .95 : .7)), y, k = 1 - Math.exp(-dt * 6);
     if (f.phase === 'ready' && f.round === 1) { const u = ease((f.pt - (f.lead || 0)) / 130); h = lerp(4.6, h, u); }
     if (f.phase === 'over') { if (f.ko && f.pt < 70) { const v = f.win === 0 ? B : A; x = lerp(x, v.x, .45); h *= .84; k = 1 - Math.exp(-dt * 4); } else if (f.win >= 0 && f.pt >= 70) { const v = f.win ? B : A; h = tall ? Math.max(2.9, 2.7 / asp) : 2.9; x = v.x - this.side * h * asp; k = 1 - Math.exp(-dt * 2.6); } }
     // a super move begins: closer to whoever does it
@@ -26,7 +26,9 @@ export class View {
     if (f.opt?.arms && f.phase === 'fight') for (const p of f.p) if (p.A?.fall && p.st === 'air') h = Math.max(h, Math.min(6, p.y + 4.3));        // there must be room for the open umbrella
     if (f.phase === 'fight' && f.dark <= 0 && f.p) for (const p of f.p) if (p.hung && p.st === 'throw' || p.mv?.seq[p.seg]?.hung && p.st === 'attack' && p.t > 8 && p.t < 74) h = Math.max(h, 5.3);        // the cross comes from high above
     h *= this.wide;        // the tutorial has a card above the heads
-    const lim = Math.max(0, R.wall + 1.75 + (this.side ? 1 : 0) - h * asp / 2); x = Math.max(-lim, Math.min(lim, x)); if (snap) k = 1; this.x = lerp(this.x, x, k); this.h = lerp(this.h, h, h > this.h ? Math.min(1, k * 1.8) : k); y = this.h * .5 - .52; this.y = y + 0;
+    const lim = Math.max(0, R.wall + 1.75 + (this.side ? 1 : 0) - h * asp / 2); x = Math.max(-lim, Math.min(lim, x)); if (snap) k = 1; this.x = lerp(this.x, x, k); this.h = lerp(this.h, h, h > this.h ? Math.min(1, k * 1.8) : k); y = this.h * .5 - .52;
+    // both are up in the air: the camera goes up with them, so that an air combo stays in the picture and does not end behind the bars or the card
+    const low = Math.min(A.y, B.y), up = f.phase === 'fight' && low > .25 ? Math.max(0, Math.min(low + .1, high + 2.1 - this.h * (this.wide > 1 ? .02 : .27) - y)) : 0; this.up = lerp(this.up || 0, up, snap ? 1 : Math.min(1, k * (up > (this.up || 0) ? 1.6 : 1.1))); this.y = y + this.up;
     this.shake *= Math.exp(-dt * 9); this.kick *= Math.exp(-dt * 8); this.place();
   }
   place() { const s = this.shake * .045, t = this.t, d = this.h / 2 / TH, c = this.cam; c.position.set(this.x + this.kick + Math.sin(t * 71) * s, this.y + .85 + Math.sin(t * 83 + 1) * s, d); c.lookAt(this.x + this.kick, this.y + Math.sin(t * 77 + 2) * s * .6, 0); c.rotation.z += Math.sin(t * 59) * s * .05 + (this.roll || 0); c.updateMatrixWorld(); }

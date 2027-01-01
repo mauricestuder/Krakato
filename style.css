@@ -349,3 +349,10 @@ kbd.none { color: #b8401f; border-color: #b8401f; border-style: dashed; }
 #hud .cry { position: absolute; left: 50%; top: calc(var(--u) * 14.6); transform: translateX(-50%) scale(.6); opacity: 0; font-size: calc(var(--u) * 4); color: var(--yellow); white-space: nowrap; transition: transform .2s cubic-bezier(.3, 1.6, .5, 1), opacity .12s; } #hud .cry.on { opacity: 1; transform: translateX(-50%); } #hud .cry.me { color: #ee6a4a; } #hud.film .cry, #hud.film .pages { display: none; }
 #hud:has(.lesson) .pages, #hud:has(.lesson) .cry { display: none; }
 canvas.tear { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* the special moves: the keys once, then a column for everybody */
+.table { display: grid; grid-template-columns: 1.02fr repeat(4, 1fr); gap: calc(var(--u) * 1.6); margin-top: calc(var(--u) * 2.2); } .table > div > div:not(.hero), .table > div > b { display: flex; align-items: center; height: calc(var(--u) * 3.15); white-space: nowrap; } .table > div > b { font: calc(var(--u) * 1.55) / 1 var(--big); } .table .keys1 h3 { display: flex; align-items: center; height: calc(var(--u) * 5); margin-bottom: calc(var(--u) * .9); font-size: calc(var(--u) * 2); white-space: nowrap; }
+.table .hero { height: calc(var(--u) * 5); } .table .hero i { width: calc(var(--u) * 15.6); height: calc(var(--u) * 5.2); } .table .hero .face { width: calc(var(--u) * 6); height: calc(var(--u) * 6); } .table .hero h3 { left: calc(var(--u) * 6.5); bottom: calc(var(--u) * 1.4); font-size: calc(var(--u) * 1.8); }
+.table ~ .tipp { margin-top: calc(var(--u) * 1.4); }
+.skills b { margin-bottom: calc(var(--u) * .52); } .skills b.sup { color: var(--blue, #3d7fa6); } .pick:not(.on):not(.set) .skills .sup { color: inherit; }
+.mine { gap: calc(var(--u) * .5) calc(var(--u) * 1.4); } .mine div { white-space: nowrap; } .mine span { line-height: 1.16; } .basic { grid-template-columns: auto 1fr auto 1.3fr; margin-top: calc(var(--u) * 1.4); padding-top: calc(var(--u) * 1.2); border-top: 2px dashed #cbbda6; } .basic div, .basic span { white-space: nowrap; }

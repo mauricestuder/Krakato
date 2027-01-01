@@ -1,6 +1,6 @@
 // The tutorial: short lessons, one after the other. A lesson plays the enemy (act), looks at what happens (see) and says what stands on the card.
 // Without any graphics, so test/sim.mjs can go through all of it. [U] in a text is a key, [back] and [fwd] are A or D, whichever it is right now.
-import { WHO } from './data.js';
+import { LIFT, WHO } from './data.js';
 import { NONE, blowOf, canAct } from './sim.js'; import { Book } from './book.js';
 const PRESS = { mp: ['mp', 0], cmk: ['mk', -1], sp: ['sp', 0], dsp: ['sp', -1], su: ['su', 0] };
 // foe: what the enemy does. stand, guard (blocks everything), or an attack: { id, near, far } from this distance
@@ -41,7 +41,9 @@ export const lessons = (me, you) => { const M = WHO[me], F = FOE[you]; return [
   { title: 'Block', text: 'Hold [back], away from the enemy. That blocks.', fail: 'Hold [back] before the fist arrives.', goal: 3, foe: { id: 'mp', near: .9, far: 1.3 }, see(e, L) { if (e.k === 'block' && e.i === 0) L.point(); } },
   { title: 'Block low kicks', text: 'Low kicks go under your guard. Hold [S] and [back] together.', fail: 'Hold both keys, [S] and [back].', goal: 3, foe: { id: 'cmk', near: .9, far: 1.28 }, see(e, L) { if (e.k === 'block' && e.i === 0) L.point(); } },
   { title: 'Throw', text: 'Now the enemy blocks everything. Go close and press [U] and [J] together.', goal: 2, foe: 'guard', see(e, L) { if (e.k === 'grab' && e.i === 0) L.point(); if (e.k === 'block' && e.i === 1) L.oops('Blocked. Only a throw helps: [U] and [J] together.'); } },
-  { title: 'Special moves', text: `[Space] is ${M.special[0][0]}. [S] + [Space] is ${M.special[1][0]}.`, goal: [M.special[0][0], M.special[1][0]], foe: 'stand', see(e, L) { if (e.k === 'move' && e.i === 0 && e.rank === 4) L.got(e.id === 'sp' ? 0 : 1); } },
+  { title: 'Special moves', text: `[Space] is ${M.special[0][0]}. [S] + [Space] is ${M.special[1][0]}.`, goal: [M.special[0][0], M.special[1][0]], foe: 'stand', see(e, L) { if (e.k === 'move' && e.i === 0) L.got(['sp', 'dsp'].indexOf(e.id)); } },
+  { title: 'More special moves', text: '[fwd] + [Space], [back] + [Space], and [Space] high up in a jump.', goal: M.more.map((m) => m[0]), foe: 'stand', see(e, L) { if (e.k === 'move' && e.i === 0) L.got(['fsp', 'bsp', 'jsp'].indexOf(e.id)); } },
+  { title: 'Air combo', text: `${LIFT[me] === 'fsp' ? '[fwd]' : '[back]'} + [Space] throws them up. Jump after them at once with [W] and hit them in the air: [I].`, fail: 'Press [W] as soon as it hits, then [I].', goal: 2, foe: 'stand', see(e, L) { if (hitBy(e, 0) && L.f.p[0].y > 0 && e.combo > 1) L.point(); if (e.k === 'fall' && e.i === 1) L.oops(); } },
   { title: 'Through the page', text: 'Empty their health bar. All white? Then a heavy one, [O] or [L], knocks them through the page!', fail: 'The bar is empty. Now a heavy one: [O] or [L].', goal: ['Bar empty', 'Through'], foe: 'stand', book: 1, see(e, L) { if (e.k === 'rip') L.got(0); if (e.k === 'page') L.got(1); if (hitBy(e, 0) && e.w < 3 && L.have[0]) L.oops(); }, tick(L) { if (L.f.book?.torn(1)) L.got(0); } },
   F[0], F[1], F[2],
   { title: 'Your super move', text: `The blue bar at the top fills up in a fight, faster when you get hit. Full? Press [E] for ${M.super[0]}!`, fail: 'Missed. Wait until the bar is full again.', goal: 1, foe: 'stand', mine: 1, see(e, L) { if (hitBy(e, 0) && e.sup) L.point(); if (e.k === 'super' && e.i === 0) L.sup = 1; }, tick(L) { if (L.sup && L.me.st === 'free') { L.sup = 0; L.oops(); } } },

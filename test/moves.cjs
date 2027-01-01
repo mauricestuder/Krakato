@@ -18,7 +18,7 @@ const { chromium } = require('playwright'), { serve } = require('./shot.cjs'), f
           else if (limb === 'ball') { stone ? spot(0, .62, .55, .55) : spot(0, .74, .40, .42); }
           else if (limb === 'rock') spot(0, .95, .7, .34); else if (limb === 'loop') spot(0, 2.2, .15, .15); else if (limb === 'cross') spot(0, 9, 1.3, 1.3);
           else if (limb === 'none') spot(0, .4, .2, .2);
-          if (id[0] !== 'j' && id !== 'dsp' && id !== 'su6' && id !== 'roll' && id !== 'yank' && id !== 'limp') low = Math.min(low, Math.min(r.p.footL.y - r.at.footL.y * (slime || stone ? 1 : r.big[1]), r.p.footR.y - r.at.footR.y * (slime || stone ? 1 : r.big[1])));
+          if (id[0] !== 'j' && id !== 'dsp' && id !== 'su6' && id !== 'roll' && id !== 'yank' && id !== 'limp' && !/^top|^fsp$|^bsp$/.test(id)) low = Math.min(low, Math.min(r.p.footL.y - r.at.footL.y * (slime || stone ? 1 : r.big[1]), r.p.footR.y - r.at.footR.y * (slime || stone ? 1 : r.big[1])));
         }
         R[w][id] = [far, Math.max(0, lo), hi].map((x) => +x.toFixed(2)); if (low > .16 && low < 9) bad.push(`${w} ${id} floats ${low.toFixed(2)}`); if (low < -.10) bad.push(`${w} ${id} is in the floor ${low.toFixed(2)}`);
       }

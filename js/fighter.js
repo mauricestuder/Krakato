@@ -6,7 +6,7 @@ import { FIGHTERS, RULE as R, MOVES, LIMB } from './data.js';
 import { blowOf, THROW, throwOf } from './sim.js';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const HIP = AT.hip, HR = AT.hr, CH = AT.ch, HD = AT.hd, LH = AT.lh, RH = AT.rh, LF = AT.lf, RF = AT.rf, ALL = AT.all, FACE = AT.face, TO = AT.tongue;
-const name0 = (n) => (['puddle', 'geyser', 'roll', 'limp', 'yank'].includes(n) ? 'dsp' : ['splash', 'big'].includes(n) || /^su\d$/.test(n) ? 'su' : n);
+const name0 = (n) => (['puddle', 'geyser', 'roll', 'limp', 'yank'].includes(n) ? 'dsp' : /^top\d$/.test(n) ? 'fsp' : ['splash', 'big'].includes(n) || /^su\d$/.test(n) ? 'su' : n);
 // the same angle, but not more than half a turn away from another one: -360 and 0 look the same, so there must be no turning between them
 const near = (a, to) => a - Math.round((a - to) / 360) * 360;
 const TURN = 72, SIDE = 86;     // degrees: how far the figure is turned from the viewer, standing and while hitting
