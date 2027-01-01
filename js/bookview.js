@@ -43,20 +43,22 @@ let look = null;
 export class BookView {
   // view, stage: the group of the arena, F: both figures
   constructor(f, o) {
-    Object.assign(this, o); this.f = f; this.page = 2; this.wear = [1, 1]; this.t = 0; this.hole = null; look ||= new Look(); const h = this.hud.o; h.classList.add('book');
+    Object.assign(this, o); this.f = f; this.book = f.book; this.page = f.book.page; this.warm = false; this.wear = [1, 1]; this.t = 0; this.hole = null; look ||= new Look(); const h = this.hud.o; h.classList.add('book');
     this.strip = $(`<div class="pages" role="status">${PAGES.map((n, i) => `<i class="p${i}"></i>`).join('')}</div>`); this.cry = $('<div class="cry co" role="status"></div>'); h.append(this.strip, this.cry); this.strip.style.setProperty('--a', COL[f.p[0].who]); this.strip.style.setProperty('--b', COL[f.p[1].who]);
     this.c = document.createElement('canvas'); this.c.className = 'tear'; h.before(this.c); this.view.page = this; this.mark();
     for (const q of this.F) q.fig.m.u.sweep.value.y = 2.3;
   }
   mark() { [...this.strip.children].forEach((e, i) => e.classList.toggle('on', i === this.page)); this.strip.setAttribute('aria-label', `${PAGES[this.page]}, page ${this.page + 1} of ${BOOK.pages}`); }
-  render(view) { if (this.page === 2 || world.duo.value) return view.r.render(view.scene, view.cam); look.u.page.value = this.page; look.draw(view, this.stage); }
+  render(view) { if (!this.warm) { this.warm = true; look.u.page.value = 0; look.draw(view, this.stage); }        // once at the beginning, so that nothing jerks at the first hole
+    if (this.page === 2 || world.duo.value) return view.r.render(view.scene, view.cam); look.u.page.value = this.page; look.draw(view, this.stage); }
   // colour that is gone: the rest stays in the lower part, and with the last of it the whole figure is only a sketch
   draw(dt) {
+    if (!this.f.book) return;
     const f = this.f; this.t += dt; if (f.phase !== 'over') this.F.forEach((q, i) => {
       const p = f.p[i], torn = this.f.book.torn(i), want = torn ? 0 : .22 + .78 * p.hp / p.max; this.wear[i] += (want - this.wear[i]) * Math.min(1, dt * 9); const u = q.fig.m.u; u.paint.value = this.wear[i] > .995 ? 1 : this.wear[i]; u.sweep.value.x = q.o.position.x * .8 - .6; if (torn && f.phase === 'fight') q.flash = Math.max(q.flash || 0, .10 + .10 * Math.sin(this.t * 11));
-      const r = f.book.rip, c = f.book.c; q.o.position.z = r && r.v === i && f.phase === 'rip' && c < BOOK.fly ? -6 * (c / BOOK.fly) ** 1.5 : 0;
+      const r = f.book.rip, c = f.book.c; q.o.position.z = r && r.v === i && f.phase === 'rip' && c < BOOK.fly ? -3.2 * (c / BOOK.fly) ** 1.5 : 0;
     });
-    const s = f.phase !== 'fight' ? '' : f.book.torn(1) ? 'Now a heavy hit!' : f.book.torn(0) ? 'Careful!' : ''; if (s !== this.said) { this.said = s; this.cry.textContent = s; this.cry.classList.toggle('on', !!s); this.cry.classList.toggle('me', s === 'Careful!'); } this.tear(dt);
+    const s = f.phase !== 'fight' ? '' : this.me === null ? (f.book.torn(0) || f.book.torn(1) ? 'One heavy hit!' : '') : f.book.torn(1 - this.me) ? 'Now a heavy hit!' : f.book.torn(this.me) ? 'Careful!' : ''; if (s !== this.said) { this.said = s; this.cry.textContent = s; this.cry.classList.toggle('on', !!s); this.cry.classList.toggle('me', s === 'Careful!'); } this.tear(dt);
   }
   // where a fighter is on the screen, in pixels
   spot(q, up = 1) { const v = new THREE.Vector3(q.o.position.x, q.o.position.y + up, q.o.position.z).project(this.view.cam); return [(v.x / 2 + .5) * this.c.width, (.5 - v.y / 2) * this.c.height]; }

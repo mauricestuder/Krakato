@@ -155,8 +155,8 @@ export function step(f, inputs) {
   // both can hit at the same time: who comes first changes every step, and then both get hit
   const [p, q] = f.t % 2 ? [a, b] : [b, a], was = q.mv && (q.st === 'attack' || q.st === 'airhit') ? { mv: q.mv, seg: q.seg, t: q.t, st: q.st, hitSeg: q.hitSeg, y: q.y } : null; strike(f, p, q);
   if (q.mv) strike(f, q, p); else if (was && !was.mv.seq[was.seg].grab && p.mv && q.st !== 'thrown') { const now = { mv: null, seg: q.seg, t: q.t, st: q.st, hitSeg: q.hitSeg, y: q.y }; Object.assign(q, was); strike(f, q, p); const hit = q.hitSeg !== was.hitSeg; Object.assign(q, now); if (hit) q.touch = 0; }
-  if (f.opt.train) { for (const p of f.p) if (p.st === 'free') fill(f, p, .012); for (const p of f.p) if (p.st === 'free' && p.t > 30) p.hp = Math.min(p.max, p.hp + 1.5); }
-  else if (f.book?.rip) { f.phase = 'rip'; f.pt = 0; ev(f, 'rip', { i: f.book.rip.v, x: f.p[f.book.rip.v].x, y: f.p[f.book.rip.v].y }); }
+  if (f.book?.rip) { f.phase = 'rip'; f.pt = 0; ev(f, 'rip', { i: f.book.rip.v, x: f.p[f.book.rip.v].x, y: f.p[f.book.rip.v].y }); }
+  else if (f.opt.train) { for (const p of f.p) if (p.st === 'free') fill(f, p, .012); for (const p of f.p) if (p.st === 'free' && p.t > 30 && !f.book) p.hp = Math.min(p.max, p.hp + 1.5); }
   else if (a.hp <= 0 || b.hp <= 0 || (f.time <= 0 && a.st !== 'throw' && b.st !== 'throw')) {
     const ko = a.hp <= 0 || b.hp <= 0, ra = a.hp / a.max, rb = b.hp / b.max, w = f.book && !ko ? f.book.ahead() : (ko ? ra === rb : Math.abs(ra - rb) < .001) ? -1 : ra > rb ? 0 : 1; f.phase = 'over'; f.pt = 0; f.win = w; if (w >= 0) f.p[w].wins++; else { a.wins++; b.wins++; } f.perfect = w >= 0 && f.p[w].hp >= f.p[w].max && !f.p[w].dirty; f.drops = []; f.ko = ko; ev(f, 'end', { ko, win: w, perfect: f.perfect });
   }
