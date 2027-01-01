@@ -36,5 +36,5 @@ export class View {
   whole() { const asp = this.cam.aspect; this.h = Math.min(7.2, WHOLE / asp); this.x = 0; this.y = this.h * .33; this.shake = this.kick = 0; this.place(); }
   // everything goes to the graphics card before it is needed, so that nothing jerks at the first hit
   ready(scene, tex) { for (const t of tex) this.r.initTexture(t); this.r.compile(scene, this.cam); }
-  draw() { this.r.render(this.scene, this.cam); }
+  draw() { if (this.page) return this.page.render(this); this.r.render(this.scene, this.cam); }
 }
