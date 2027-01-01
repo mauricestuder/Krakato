@@ -1,7 +1,7 @@
 // The tutorial: short lessons, one after the other. A lesson plays the enemy (act), looks at what happens (see) and says what stands on the card.
 // Without any graphics, so test/sim.mjs can go through all of it. [U] in a text is a key, [back] and [fwd] are A or D, whichever it is right now.
 import { WHO } from './data.js';
-import { NONE, blowOf, canAct } from './sim.js';
+import { NONE, blowOf, canAct } from './sim.js'; import { Book } from './book.js';
 const PRESS = { mp: ['mp', 0], cmk: ['mk', -1], sp: ['sp', 0], dsp: ['sp', -1], su: ['su', 0] };
 // foe: what the enemy does. stand, guard (blocks everything), or an attack: { id, near, far } from this distance
 // goal: how often, or a list with a name for each point. see(e, L): something happened. tick(L): every step. L.point() counts, L.oops(text) helps
@@ -42,14 +42,18 @@ export const lessons = (me, you) => { const M = WHO[me], F = FOE[you]; return [
   { title: 'Block low kicks', text: 'Low kicks go under your guard. Hold [S] and [back] together.', fail: 'Hold both keys, [S] and [back].', goal: 3, foe: { id: 'cmk', near: .9, far: 1.28 }, see(e, L) { if (e.k === 'block' && e.i === 0) L.point(); } },
   { title: 'Throw', text: 'Now the enemy blocks everything. Go close and press [U] and [J] together.', goal: 2, foe: 'guard', see(e, L) { if (e.k === 'grab' && e.i === 0) L.point(); if (e.k === 'block' && e.i === 1) L.oops('Blocked. Only a throw helps: [U] and [J] together.'); } },
   { title: 'Special moves', text: `[Space] is ${M.special[0][0]}. [S] + [Space] is ${M.special[1][0]}.`, goal: [M.special[0][0], M.special[1][0]], foe: 'stand', see(e, L) { if (e.k === 'move' && e.i === 0 && e.rank === 4) L.got(e.id === 'sp' ? 0 : 1); } },
+  { title: 'Through the page', text: 'Empty their health bar. All white? Then a heavy one, [O] or [L], knocks them through the page!', fail: 'The bar is empty. Now a heavy one: [O] or [L].', goal: ['Bar empty', 'Through'], foe: 'stand', book: 1, see(e, L) { if (e.k === 'rip') L.got(0); if (e.k === 'page') L.got(1); if (hitBy(e, 0) && e.w < 3 && L.have[0]) L.oops(); }, tick(L) { if (L.f.book?.torn(1)) L.got(0); } },
   F[0], F[1], F[2],
-  { title: 'Your super move', text: `The bar under your health fills up in a fight, faster when you get hit. Full? Press [E] for ${M.super[0]}!`, fail: 'Missed. Wait until the bar is full again.', goal: 1, foe: 'stand', mine: 1, see(e, L) { if (hitBy(e, 0) && e.sup) L.point(); if (e.k === 'super' && e.i === 0) L.sup = 1; }, tick(L) { if (L.sup && L.me.st === 'free') { L.sup = 0; L.oops(); } } },
+  { title: 'Your super move', text: `The blue bar at the top fills up in a fight, faster when you get hit. Full? Press [E] for ${M.super[0]}!`, fail: 'Missed. Wait until the bar is full again.', goal: 1, foe: 'stand', mine: 1, see(e, L) { if (hitBy(e, 0) && e.sup) L.point(); if (e.k === 'super' && e.i === 0) L.sup = 1; }, tick(L) { if (L.sup && L.me.st === 'free') { L.sup = 0; L.oops(); } } },
 ]; };
 
 export class Lesson {
   // say(k): 'point', 'done' (this lesson), 'end' (all of them)
   constructor(f, say = () => {}) { this.f = f; this.say = say; this.list = lessons(f.p[0].who, f.p[1].who); this.i = -1; this.next(); }
-  next() { this.i++; this.l = this.list[this.i]; this.hint = ''; this.wait = 70; this.good = 0; this.run = null; this.sup = this.ducked = 0; this.end = !this.l; if (this.end) { this.say('end'); return; } this.names = Array.isArray(this.l.goal) ? this.l.goal : null; this.have = Array(this.names?.length || this.l.goal).fill(false); }
+  next() { const f = this.f; this.i++; this.l = this.list[this.i];
+    // one lesson is played in the book. Skipped in the middle of the flight: both simply stand again
+    if (f.book) { f.book.base.forEach((m, i) => { f.p[i].hp = f.p[i].max = m; }); f.book = null; if (f.phase === 'rip') { f.phase = 'fight'; for (const p of f.p) Object.assign(p, { st: 'free', t: 0, y: 0, vx: 0, vy: 0, mv: null, taken: 0, combo: 0, juggle: 0 }); } } if (this.l?.book) { f.book = new Book(f); f.p[1].hp = f.p[1].max * .4; }
+    this.hint = ''; this.wait = 70; this.good = 0; this.run = null; this.sup = this.ducked = 0; this.end = !this.l; if (this.end) { this.say('end'); return; } this.names = Array.isArray(this.l.goal) ? this.l.goal : null; this.have = Array(this.names?.length || this.l.goal).fill(false); }
   skip() { if (!this.end) this.next(); }
   got(k) { if (this.good || this.have[k] !== false) return; this.have[k] = true; this.hint = ''; if (this.have.every(Boolean)) { this.good = 80; this.say('done'); } else this.say('point'); }
   point() { this.got(this.have.indexOf(false)); }
