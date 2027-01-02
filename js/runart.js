@@ -61,9 +61,25 @@ function hook(P, i) {
   P.x.lineWidth = 19; P.x.strokeStyle = INK; P.x.beginPath(); P.x.arc(0, 0, r - 3, 0, 7); P.x.stroke(); P.x.lineWidth = 9.5; P.x.strokeStyle = c; P.x.beginPath(); P.x.arc(0, 0, r - 3, 0, 7); P.x.stroke(); P.x.lineWidth = 4.5; P.x.strokeStyle = s; P.x.beginPath(); P.x.arc(0, 0, r - .5, -.6, 2.4); P.x.stroke(); P.x.lineWidth = 3; P.x.strokeStyle = '#fff3c4'; P.x.beginPath(); P.x.arc(0, 0, r - 4, 3.4, 4.5); P.x.stroke(); P.x.restore();
   if (i) for (const a of [-.45, 0, .45, 2.7, 3.14, 3.6, 1.25, 1.9]) { const u = Math.cos(a), v = Math.sin(a); P.line([[u * 36, v * 36], [u * 43, v * 43], [u * 51, v * 51]], 7, INK, { a: .9, b: .1 }); }
 }
+// What is sharp or hot in the way. It always belongs to the place, and a sign stands in front of it. i: 0 the near row, 1 the far row
 function spikes(P, i, t) {
-  const n = 4, W = M / n, c = '#d5dcda', s = '#74838b', L = look(t); tile(P, M, 0, () => { for (const back of [1, 0]) for (let k = 0; k < n; k++) { const x = (k + (back ? 1 : .5)) * W, h = back ? 46 : 58 - (k % 2) * 4; P.shape([[x - 17, 2, 1], [x + (k % 2 ? 2 : -1), -h, 1], [x + 17, 2, 1]], { c: back ? s : c, s: back ? null : s, sd: [-11, 0], w: 4.4 }); if (!back) P.line([[x - 7, -10], [x - 3, -30]], 3, '#fff9e2', { a: .3, b: 0 }); } });
-  rect(P, 0, -10, M, 12, L.p[0]); seam(P, 0, M, -11, 5, M); seam(P, 0, M, 0, 5, M, 2); for (let k = 0; k < 4; k++) dot(P, 16 + k * 32, -5.5, 2.4, C.cream);
+  const L = look(t), up = (x, w, h, lean, c, s) => P.shape([[x - w, 2, 1], [x + lean, -h, 1], [x + w, 2, 1]], { c, s, sd: [-w * .6, 0], w: 4.6 }), k4 = (f) => tile(P, M, 0, () => { for (let k = 0; k < 4; k++) f((k + .5) * 32, k); });
+  // the street is torn open: broken slabs and the iron rods that were in them
+  if (t === 'street') { if (i) { rect(P, 0, -50, M, 26, '#f3e6c6'); tile(P, M, 0, () => { for (const x of [0, 64]) P.shape([[x + 6, -23, 1], [x + 38, -23, 1], [x + 58, -51, 1], [x + 26, -51, 1]], { c: C.red, w: 0 }); }); seam(P, 0, M, -50, 6, M); seam(P, 0, M, -24, 6, M, 2); for (const x of [16, 112]) P.line([[x, 2], [x, -24]], 9, INK, { a: 1, b: 1, v: 0 }); return; }
+    k4((x, k) => { P.line([[x + 4, 0], [x + [6, -4, 8, -7][k], -[44, 56, 40, 52][k]]], 9, INK, { a: 1, b: .5, v: 0 }); P.line([[x + 4, 0], [x + [6, -4, 8, -7][k], -[42, 54, 38, 50][k]]], 4, '#e0813f', { a: 1, b: .4, v: 0 }); }); k4((x, k) => P.shape([[x - 20, 3, 1], [x - 15, -[22, 14, 26, 17][k], 1], [x + 3, -[34, 25, 33, 28][k], 1], [x + 17, -[13, 20, 11, 18][k], 1], [x + 20, 3, 1]], { c: i ? L.b : L.a, s: i ? null : L.b, sd: [-8, -3], w: 5 })); return; }
+  // sewer: old pipes that broke off
+  if (t === 'sewer') { k4((x, k) => { const h = [44, 54, 38, 50][k], c = i ? '#7c4432' : '#b5643a'; P.shape([[x - 12, 3, 1], [x - 12, -h + 12, 1], [x - 6, -h, 1], [x - 1, -h + 16, 1], [x + 5, -h + 3, 1], [x + 12, -h + 14, 1], [x + 12, 3, 1]], { c, s: i ? null : '#7c4432', sd: [-9, 0], w: 5 }); if (!i) P.line([[x - 6, -h + 20], [x - 7, -12]], 4, '#dc9058'); }); if (!i) P.shape([[-9, 4, 1], [-9, -7], [18, -12], [40, -6], [66, -12], [92, -6], [116, -11], [137, -7], [137, 4, 1]], { c: '#a4c745', s: '#5f8a3e', sd: [0, -4], w: 4.5 }); return; }
+  // laser hall and kitchen: a plate under power
+  if (t === 'laser' || t === 'kitchen') { if (!i) { P.box(-9, -11, M + 18, 16, { c: '#56637a', w: 0, jit: 0 }); seam(P, 0, M, -11, 5, M); seam(P, 0, M, 3, 5, M, 2); for (let k = 0; k < 4; k++) dot(P, 16 + k * 32, -4, 3, '#ffd95a'); } k4((x, k) => { const h = [46, 34, 50, 38][k], Z = [[x - 9, -8], [x + 3, -h * .4], [x - 7, -h * .52], [x + 8, -h]].map((q) => [...q, 1]); P.line(Z, 13, INK, { a: 1, b: .4, v: 0 }); P.line(Z, 6, i ? '#e0962f' : '#ffe38a', { a: 1, b: .4, v: 0 }); }); return; }
+  // on the roof the glass of a skylight is broken
+  if (t === 'roof') { k4((x, k) => up(x, [17, 13, 18, 14][k], [44, 54, 36, 50][k], [7, -6, -9, 5][k], i ? '#7fa9bd' : '#c4e6ea', i ? null : '#7fa9bd')); if (!i) { rect(P, 0, -9, M, 13, '#5a5a70'); seam(P, 0, M, -10, 5, M); seam(P, 0, M, 3, 5, M, 2); } return; }
+  // everywhere else a real trap with a golden frame
+  k4((x, k) => { up(x, 15, k % 2 ? 50 : 56, k % 2 ? 2 : -1, i ? '#74838b' : '#d5dcda', i ? null : '#74838b'); }); if (!i) { rect(P, 0, -11, M, 15, C.gold); rect(P, 0, -4, M, 8, C.goldS); seam(P, 0, M, -12, 5, M); seam(P, 0, M, 3, 5, M, 2); }
+}
+// a warning before it
+function sign(P, i, t) {
+  P.line([[0, 0], [1, -64]], 14, INK, { a: 1, b: 1, v: 0 }); P.line([[0, -3], [1, -62]], 6, C.steel, { a: 1, b: 1, v: 0 }); P.oval(0, 0, 17, 5, { c: '#5a5a70', w: 4.5 }); P.shape([[0, -136, 1], [42, -62, 1], [-42, -62, 1]], { c: '#ffd95a', s: '#e0962f', sd: [-5, -5], w: 7 });
+  if (t === 'laser' || t === 'kitchen') P.shape([[6, -114, 1], [-13, -86, 1], [-1, -86, 1], [-6, -68, 1], [14, -95, 1], [2, -95, 1]], { c: INK, w: 0 }); else { P.line([[0, -112], [0, -86]], 10, INK, { a: 1, b: .5, v: 0 }); dot(P, 0, -74, 5, INK); }
 }
 function crate(P, i, t) {
   const [c, s, l] = { laser: ['#8f9aa6', '#56637a', '#c9d2d0'], vault: ['#8f9aa6', '#56637a', '#c9d2d0'], casino: ['#a8483c', '#662a2c', '#d8785a'] }[t] || [C.wood, C.woodS, C.woodL]; P.box(3, -M + 3, M - 6, M - 6, { c, w: 0, jit: 0 });
@@ -132,7 +148,7 @@ function groundEnd(P, i, t) {
 const S = (w, h, ax, ay, n, f) => ({ w, h, ax, ay, n, draw(P, i, t) { P.x.save(); P.x.translate(ax * M, (h - ay) * M); f(P, i, t); P.x.restore(); } });
 export const SPRITES = {
   walker: S(1.2, 1.05, .6, .06, 3, walker), spiky: S(1.2, 1.0, .6, .06, 2, spiky), flyer: S(1.2, 1.0, .6, .45, 3, flyer), coin: S(.62, .62, .31, .31, 4, coin), hook: S(.9, 1.2, .45, .45, 2, hook),
-  spikes: S(1, .56, 0, .05, 1, spikes), crate: S(1.1, 1.1, .05, .05, 1, crate), wall: S(.96, 1, .03, 0, 2, wall), bag: S(1, 2.54, .5, 2.45, 1, bag), gate: S(2.5, 3.3, 1.25, .06, 1, gate), check: S(1.1, 1.95, .2, .06, 2, check), puff: S(1.1, .9, .55, .2, 2, puff), jet: S(.8, 2.95, .4, .16, 4, jet), plat: S(.5, .4, 0, .35, 3, thin('plat')), lift: S(.5, .5, 0, .45, 3, thin('lift')), crumble: S(.5, .42, 0, .37, 3, thin('crumble')),
+  spikes: S(1, .56, 0, .05, 2, spikes), sign: S(.8, 1.2, .4, .06, 1, sign), crate: S(1.1, 1.1, .05, .05, 1, crate), wall: S(.96, 1, .03, 0, 2, wall), bag: S(1, 2.54, .5, 2.45, 1, bag), gate: S(2.5, 3.3, 1.25, .06, 1, gate), check: S(1.1, 1.95, .2, .06, 2, check), puff: S(1.1, .9, .55, .2, 2, puff), jet: S(.8, 2.95, .4, .16, 4, jet), plat: S(.5, .4, 0, .35, 3, thin('plat')), lift: S(.5, .5, 0, .45, 3, thin('lift')), crumble: S(.5, .42, 0, .37, 3, thin('crumble')),
   groundTop: S(4, 1.05, 0, 1, 1, (P, i, t) => top(P, t, 4 * M)), groundFill: S(4, 2, 0, 2, 1, (P, i, t) => deep(P, t, 0)), groundEnd: S(.35, 2.05, .05, 2, 2, groundEnd),
 };
 const made = {};
