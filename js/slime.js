@@ -205,10 +205,10 @@ export class Glubbok {
       add(body, a(.20, L(.24, .12), .14), a(.22, L(.20, .10), -.06), L(.12, .09) * k, L(.11, .09) * k, .66); add(body, a(0, .02, L(.38, .52)), a(0, .0, L(.58, .80)), .11 * k, .055 * k, .1); add(body, a(0, .02, L(-.38, -.52)), a(0, .0, L(-.58, -.80)), .11 * k, .055 * k, .3);
       }
     }
-    // drops that fly around him and fall back
+    // drops that fly around him and fall back (calm: none, in the story they only look like dirt in the air)
     back.set(0, 0, -.42).applyQuaternion(this.o.getWorldQuaternion(bq).invert());
     for (const [i, d] of this.drops.entries()) {
-      if (i > 5 && g < .5) { d.o.visible = false; continue; }
+      if (this.calm || (i > 5 && g < .5)) { d.o.visible = false; continue; }
       const u = (t * .21 + d.u) % 1, w = Math.sin(u * Math.PI) ** .6 * lerp(1, .7, 1 - g), o = d.o; o.visible = w > .1; if (!o.visible) continue;
       o.position.set(c.x + d.z * .5, Math.max(.05, lerp(lerp(.22, 1.72, d.l), lerp(lerp(.25, .85, d.l * 1.7), lerp(.15, .5, d.l * 1.7), melt), 1 - g) + Math.sin(u * 3.1) * .10), c.z + d.side * lerp(.42, .82, d.out) * lerp(1.15, 1.35, melt) * (.82 + .3 * u)); o.position.add(back); o.rotation.set(d.side * (1.05 - u * .7) + d.z * .4, 0, 0); { const q = w * (.60 + d.out * .60); o.scale.set(q * .98, q * 1.42, q * .98); } }
     // arms

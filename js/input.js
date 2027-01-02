@@ -40,9 +40,9 @@ export function read() {
   while (queue.length && !seen.has(queue[0][0])) { const q = queue.shift(), j = job(q[0]); seen.add(q[0]); turn(q); if (q[1] && BLOW.includes(j)) press.push(j); }
   return { x: side(), y: held('down') ? -1 : held('up') ? 1 : 0, press };
 }
-// the story has fewer keys: jump, and one skill
-const SHIFT = ['ShiftLeft', 'ShiftRight'], PAD = /^Pad/, jump = (c) => (PAD.test(c) ? c === 'Pad0' : ['up', 'sp'].includes(job(c))), skill = (c) => (PAD.test(c) ? /^Pad[1-7]$/.test(c) : ['lp', 'mp', 'hp', 'lk', 'mk', 'hk', 'su', 'down'].includes(job(c)) || (SHIFT.includes(c) && !job(c)));
+// the story: jump, the six blows of the fight, and one skill on the key for crouching (or Shift, or the super move)
+const SHIFT = ['ShiftLeft', 'ShiftRight'], PAD = /^Pad/, SIX = ['lp', 'mp', 'hp', 'lk', 'mk', 'hk'], PADS = { Pad1: 'lk', Pad2: 'lp', Pad3: 'mp', Pad5: 'hp', Pad7: 'hk' }, jump = (c) => (PAD.test(c) ? c === 'Pad0' : ['up', 'sp'].includes(job(c))), skill = (c) => (PAD.test(c) ? c === 'Pad4' || c === 'Pad6' : ['su', 'down'].includes(job(c)) || (SHIFT.includes(c) && !job(c))), blow = (c) => (PAD.test(c) ? PADS[c] : SIX.find((j) => j === job(c)));
 export function readRun() {
-  let pj = false, pa = false; const seen = new Set(); while (queue.length && !seen.has(queue[0][0])) { const q = queue.shift(); seen.add(q[0]); turn(q); if (q[1]) { if (jump(q[0])) pj = true; if (skill(q[0])) pa = true; } }
-  return { x: side(), jump: is(jump), act: is(skill), pj, pa };
+  let pj = false, pa = false, hit; const seen = new Set(); while (queue.length && !seen.has(queue[0][0])) { const q = queue.shift(); seen.add(q[0]); turn(q); if (q[1]) { if (jump(q[0])) pj = true; if (skill(q[0])) pa = true; hit = blow(q[0]) || hit; } }
+  return { x: side(), jump: is(jump), act: is(skill), pj, pa, hit };
 }
