@@ -26,7 +26,7 @@ export class Lockstep {
   check(f) { if (this.n % 30) return; const k = this.r + ':' + this.n; this.mark = [k, print(f)]; this.same(k, this.mark[1]); }
   same(k, h) { if (this.marks[k] === undefined) this.marks[k] = h; else if (this.marks[k] !== h) this.broken = true; const q = Object.keys(this.marks); if (q.length > 40) delete this.marks[q[0]]; }
   hear(m) {
-    if (!Number.isInteger(m.r) || m.r < this.r || m.r > this.r + 1 || !Number.isInteger(m.s) || m.s < 0 || !Array.isArray(m.a) || m.a.length > 20 || m.s > 9000) return;
+    if (!Number.isInteger(m.r) || m.r < this.r || m.r > this.r + 1 || !Number.isInteger(m.s) || m.s < 0 || !Array.isArray(m.a) || m.a.length > 20 || m.s > 36000) return;
     const t = this.at(m.r); m.a.forEach((x, i) => { if (valid(x) && t[m.s + i] === undefined) t[m.s + i] = x; }); if (Array.isArray(m.c) && typeof m.c[0] === 'string' && m.c[0].length < 12 && +m.c[0].split(':')[0] >= this.r) { if (this.seen !== m.c[0]) { this.seen = m.c[0]; this.same(m.c[0], m.c[1]); } }
     if (m.r === this.r && Number.isFinite(m.n) && Number.isFinite(m.l)) { this.lead = this.n - m.n; this.ahead += ((this.lead - m.l) / 2 - this.ahead) * .1; }
   }

@@ -1,10 +1,10 @@
 // The book fight: one health bar for every page, and the fight goes through the five pages of a sketchbook. Only rules here, what you see is in bookview.js.
 // Whoever is hit loses colour. When all of it is gone, the next heavy blow, special, super or throw knocks them through the paper onto the next page,
 // in the direction of the blow. The marker moves towards their own end of the book. Whoever is knocked out of the last page has lost. Nobody is ever far behind: every page can be won back.
-export const BOOK = { pages: 5, time: 99, hp: .62, less: .07, least: .5, back: .8, gift: .15, fly: 24, rest: 130 };
+export const BOOK = { pages: 5, time: 150, hp: .95, less: .07, least: .5, back: .8, gift: .15, fly: 24, rest: 130 };
 export const PAGES = ['Pencil page', 'Crayon page', 'Sketchbook', 'Newspaper', 'Blueprint'];
-// how much they can take on a page. Rukko is slow, so he gets a little more
-export const life = (who) => BOOK.hp * (who === 'rukko' ? 1.07 : 1);
+// how much they can take on a page. Rukko is slow and Twizzy is thin, so they get a little more
+export const life = (who) => BOOK.hp * ({ rukko: 1.05, twizzy: 1.03 }[who] || 1);
 const LIFT = 2.6;
 export class Book {
   constructor(f, page = 2) { this.f = f; this.page = page; this.rips = 0; this.rip = null; this.c = 0; this.base = f.p.map((p) => p.max); }
