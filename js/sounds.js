@@ -1,23 +1,24 @@
-// Every sound of the fight and the menus, made in code. Order of the numbers: w (how heavy, 1 to 3), then who (0 frog, 1 slime, 2 golem), then the rest.
-import { noise, r, tone, voice } from './audio.js';
+// Every sound of the fight and the menus, made in code. With the recordings loaded, real.js puts the real ones in their place, and the small helpers up here play recordings too. Order of the numbers: w (how heavy, 1 to 3), then who (0 frog, 1 slime, 2 golem), then the rest.
+import { noise, r, rec, recorded, tone, voice } from './audio.js'; import { real } from './real.js';
 const maybe = (k) => Math.random() < k;
 // a wet bubble
-const blub = (f, vol = .2, at = 0, d = .11) => { tone(f, d, { vol, to: f * 2.1, at, a: .01 }); tone(f * 1.5, d * .7, { vol: vol * .4, to: f * 3, at: at + .02, a: .01 }); };
+const near = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+const blub = (f, vol = .2, at = 0, d = .11) => { if (recorded()) return rec(maybe(.5) ? 'bubble' : 'pop', { vol: vol * 1.3, rate: near((f / 190) ** .5, .55, 1.5), at, dur: d * 2.4 }); tone(f, d, { vol, to: f * 2.1, at, a: .01 }); tone(f * 1.5, d * .7, { vol: vol * .4, to: f * 3, at: at + .02, a: .01 }); };
 // drops that fall down one after the other
-const drops = (n, vol, at = .1, span = .4) => { for (let i = 0; i < n; i++) { const t = at + span * (i + r(0, .8)) / n; tone(r(500, 1100), .05, { vol: vol * r(.5, 1), to: r(1200, 1900), at: t, a: .004 }); } };
+const drops = (n, vol, at = .1, span = .4) => { if (recorded()) { rec('splash', { vol: vol * 3, rate: 1.15, at, dur: span }); for (let i = 0; i < Math.min(4, n); i++) rec('pop', { vol: vol * r(.8, 1.6), rate: r(1.5, 2.2), at: at + span * (i + r(0, .8)) / 4 }); return; } for (let i = 0; i < n; i++) { const t = at + span * (i + r(0, .8)) / n; tone(r(500, 1100), .05, { vol: vol * r(.5, 1), to: r(1200, 1900), at: t, a: .004 }); } };
 // a deep blow. drive makes it heard on small speakers too
-const thump = (f, d, vol, at = 0) => tone(f, d, { vol, to: f * .33, at, a: .002, drive: 3 });
-const crack = (f, vol, at = 0, d = .035) => noise(d, { f, vol, q: .7, at, a: .001 });
+const thump = (f, d, vol, at = 0) => recorded() ? rec(f < 80 ? 'kick' : 'thud', { vol: vol * 1.3, rate: near(f / 88, .6, 1.9), at, dur: Math.max(.12, d * 1.4) }) : tone(f, d, { vol, to: f * .33, at, a: .002, drive: 3 });
+const crack = (f, vol, at = 0, d = .035) => recorded() ? rec(f < 1000 ? 'log' : f < 2000 ? 'wood' : 'chip', { vol: vol * .8, rate: near(f / (f < 1000 ? 700 : f < 2000 ? 1400 : 2800), .7, 1.7), at, dur: d * 4 }) : noise(d, { f, vol, q: .7, at, a: .001 });
 // the voices: the frog croaks, the slime gurgles, the golem grumbles like a mill
-const croak = (f, d, vol, o = {}) => voice(f, d, { vol, rough: 44, deep: .85, form: [[520, 1], [1250, .8], [2500, .4]], ...o });
-const glorp = (f, d, vol, o = {}) => { voice(f, d, { vol, rough: 13, deep: .6, form: [[320, 1], [760, .7], [1500, .2]], move: 1.7, ...o }); blub(f * r(1.1, 1.5), vol * .35, (o.at || 0) + d * .3); };
-const growl = (f, d, vol, o = {}) => { voice(f, d, { vol, rough: 27, deep: 1, form: [[210, 1], [480, .75], [980, .3]], ...o }); noise(d * .9, { f: 340, to: 210, vol: vol * .30, q: 1.6, at: o.at || 0, a: .04 }); };
+const croak = (f, d, vol, o = {}) => recorded() ? rec('frog', { vol: vol * 1.2, rate: near((f / 330) ** .6, .5, 1.3), to: near((o.to || f) / 330, .2, 2) ** .6, at: o.at || 0, wet: o.wet || 0, dur: Math.max(.11, d * 1.15) }) : voice(f, d, { vol, rough: 44, deep: .85, form: [[520, 1], [1250, .8], [2500, .4]], ...o });
+const glorp = (f, d, vol, o = {}) => { if (recorded()) { rec('burp', { vol: vol * .9, rate: near((f / 120) ** .5, .6, 1.5), to: near((o.to || f) / 120, .3, 2.2) ** .5, at: o.at || 0, wet: o.wet || 0, dur: Math.max(.12, d * 1.1), cut: 1700 }); blub(f * r(1.1, 1.5), vol * .6, (o.at || 0) + d * .3); return; } voice(f, d, { vol, rough: 13, deep: .6, form: [[320, 1], [760, .7], [1500, .2]], move: 1.7, ...o }); blub(f * r(1.1, 1.5), vol * .35, (o.at || 0) + d * .3); };
+const growl = (f, d, vol, o = {}) => { if (recorded()) return rec(d > 1 ? 'roar' : 'growl', { vol: vol * .85, rate: near((f / 90) ** .7 * .82, .5, 1.1), to: near((o.to || f) / 90, .3, 1.6) ** .7 * .82, at: o.at || 0, wet: o.wet || 0, dur: Math.max(.16, d * 1.25) }); voice(f, d, { vol, rough: 27, deep: 1, form: [[210, 1], [480, .75], [980, .3]], ...o }); noise(d * .9, { f: 340, to: 210, vol: vol * .30, q: 1.6, at: o.at || 0, a: .04 }); };
 // stone on stone: grinding, falling pebbles, something that breaks
-const grind = (d, vol, at = 0) => { noise(d, { f: 420, to: 260, vol, q: 2.2, at, a: d * .2 }); for (let i = 0; i < d * 26; i++) crack(r(500, 1500), vol * r(.25, .7), at + i / 26 + r(0, .025), .022); };
-const pebbles = (n, vol, at = .05, span = .35) => { for (let i = 0; i < n; i++) crack(r(1300, 3200) * (1 - i / n * .3), vol * r(.5, 1) * (1 - i / n * .6), at + span * (i + r(0, .7)) / n, .016); };
-const smash = (k, at = 0) => { crack(1500, .55 * k, at, .06); crack(720, .5 * k, at + .015, .08); thump(92, .26, .6 * k, at); pebbles(7, .16 * k, at + .06, .45); };
+const grind = (d, vol, at = 0) => { if (recorded()) return rec('grind', { vol: vol * 2.2, rate: .75, at, dur: Math.max(.15, d * 1.3) }); noise(d, { f: 420, to: 260, vol, q: 2.2, at, a: d * .2 }); for (let i = 0; i < d * 26; i++) crack(r(500, 1500), vol * r(.25, .7), at + i / 26 + r(0, .025), .022); };
+const pebbles = (n, vol, at = .05, span = .35) => { if (recorded()) { for (let i = 0; i < n; i++) rec(maybe(.5) ? 'chip' : 'tap', { vol: vol * r(.6, 1.2) * (1 - i / n * .6) * 1.4, rate: r(.8, 1.5), at: at + span * (i + r(0, .7)) / n }); return; } for (let i = 0; i < n; i++) crack(r(1300, 3200) * (1 - i / n * .3), vol * r(.5, 1) * (1 - i / n * .6), at + span * (i + r(0, .7)) / n, .016); };
+const smash = (k, at = 0) => { if (recorded()) { rec('slab', { vol: .7 * k, at, rate: .9 }); rec('mine', { vol: .6 * k, at }); pebbles(6, .2 * k, at + .06, .45); return; } crack(1500, .55 * k, at, .06); crack(720, .5 * k, at + .015, .08); thump(92, .26, .6 * k, at); pebbles(7, .16 * k, at + .06, .45); };
 // what lies under their feet: canvas over wood, or stone
-const floor = (stone, k, at = 0) => { if (stone) { crack(2400, .20 * k, at, .03); thump(150, .10, .34 * k, at); noise(.16, { f: 900, to: 400, vol: .10 * k, q: .8, at }); } else { thump(105, .22, .50 * k, at); noise(.14, { f: 240, vol: .42 * k, type: 'lowpass', at }); tone(62, .3, { vol: .22 * k, to: 48, at: at + .03 }); } };
+const floor = (stone, k, at = 0) => { if (recorded()) { if (stone) { rec('slab', { vol: .28 * k, at, rate: 1.05 }); rec('thud', { vol: .34 * k, at }); } else { rec('boards', { vol: .42 * k, at, rate: .75, cut: 1400 }); rec('body', { vol: .30 * k, at }); } return; } if (stone) { crack(2400, .20 * k, at, .03); thump(150, .10, .34 * k, at); noise(.16, { f: 900, to: 400, vol: .10 * k, q: .8, at }); } else { thump(105, .22, .50 * k, at); noise(.14, { f: 240, vol: .42 * k, type: 'lowpass', at }); tone(62, .3, { vol: .22 * k, to: 48, at: at + .03 }); } };
 
 export const sfx = {
   // ---- menus: pencil, brush, paper ----
@@ -137,12 +138,12 @@ export const sfx = {
 };
 
 // ---- the puppet: wood on wood, a creak in the joints, the jaw that claps, and a music box that is a little out of tune ----
-const knock = (f, vol, at = 0) => { tone(f, .08, { type: 'triangle', vol: vol * 1.1, to: f * .80, at, a: .001 }); tone(f * 2.76, .035, { vol: vol * .35, at, a: .001 }); crack(f * 3.4, vol * .7, at, .022); };
+const knock = (f, vol, at = 0) => { if (recorded()) return rec('wood', { vol: vol * .9, rate: near(f / 520, .6, 2), at }); tone(f, .08, { type: 'triangle', vol: vol * 1.1, to: f * .80, at, a: .001 }); tone(f * 2.76, .035, { vol: vol * .35, at, a: .001 }); crack(f * 3.4, vol * .7, at, .022); };
 const clack = (vol, at = 0) => { knock(760, vol, at); knock(980, vol * .8, at + .055); };
 const rattle = (n, vol, at = 0, span = .3) => { for (let i = 0; i < n; i++) knock(r(420, 1050), vol * r(.4, 1), at + span * (i + r(0, .7)) / n); };
-const creak = (d, vol, at = 0, up = 1.35) => { const f = r(230, 290), n = Math.round(d * 46); for (let i = 0; i < n; i++) crack(1000 + i / n * 500 * up, vol * r(.3, .8) * Math.sin((i + 1) / (n + 1) * 3.14), at + i / n * d, .012); tone(f, d, { type: 'sawtooth', vol: vol * .35, to: f * up, cut: 1300, at, a: d * .3 }); };
-const box = (notes, vol, at = 0, gap = .13) => notes.forEach((f, i) => { const o = f * (1 + (i % 3 - 1) * .011); tone(o, .7, { vol, at: at + i * gap, a: .002, wet: .35 }); tone(o * 3.01, .16, { vol: vol * .35, at: at + i * gap, a: .001, wet: .2 }); });
-const thread = (f, vol, at = 0) => { tone(f, .28, { type: 'triangle', vol, to: f * .97, at, a: .001, wet: .2 }); tone(f * 2.01, .14, { vol: vol * .5, at, a: .001 }); };
+const creak = (d, vol, at = 0, up = 1.35) => { if (recorded()) return rec('creak', { vol: vol * .7, rate: 1.05, to: 1.05 * up ** .5, at, dur: Math.max(.14, d * 1.3) }); const f = r(230, 290), n = Math.round(d * 46); for (let i = 0; i < n; i++) crack(1000 + i / n * 500 * up, vol * r(.3, .8) * Math.sin((i + 1) / (n + 1) * 3.14), at + i / n * d, .012); tone(f, d, { type: 'sawtooth', vol: vol * .35, to: f * up, cut: 1300, at, a: d * .3 }); };
+const box = (notes, vol, at = 0, gap = .13) => recorded() ? notes.forEach((f, i) => { rec('piano', { hz: f * 2 * (1 + (i % 3 - 1) * .009), vol: vol * 1.9, at: at + i * gap, dur: .9, wet: .3, low: 500 }); }) : notes.forEach((f, i) => { const o = f * (1 + (i % 3 - 1) * .011); tone(o, .7, { vol, at: at + i * gap, a: .002, wet: .35 }); tone(o * 3.01, .16, { vol: vol * .35, at: at + i * gap, a: .001, wet: .2 }); });
+const thread = (f, vol, at = 0) => { if (recorded()) return rec('cello', { hz: f, vol: vol * 1.4, at, dur: .3, wet: .15 }); tone(f, .28, { type: 'triangle', vol, to: f * .97, at, a: .001, wet: .2 }); tone(f * 2.01, .14, { vol: vol * .5, at, a: .001 }); };
 const TUNE = [1175, 988, 1175, 1480, 1319, 1109];
 const WOOD = {
   effort: [1, (w) => { creak([0, .07, .11, .20][w], [0, .18, .26, .40][w]); if (w > 1) clack(.14 * w, .06); }], hurt: [1, (w) => { rattle(1 + w * 2, .16 + w * .07, .02, .10 + w * .05); if (w > 1) creak(.16, .24, .1, .7); }],
@@ -161,3 +162,4 @@ Object.assign(sfx, {
   strum() { thread(262, .20); thread(311, .14, .05); creak(.2, .2); }, lasso() { noise(.24, { f: 900, to: 2600, vol: .40, q: 2, a: .08 }); thread(523, .14, .08); }, loop() { noise(.08, { f: 1300, to: 500, vol: .26, q: 1 }); thread(220, .16); }, pluck() { noise(.10, { f: 2600, to: 900, vol: .36, q: 2 }); thread(740, .26); thread(370, .24, .04); clack(.3, .1); },
   heap() { rattle(9, .34, .02, .26); creak(.2, .2, 0, .6); thread(150, .14); }, dance(i) { box([TUNE[i], TUNE[i] * .749], .15, 0, .06); rattle(3, .20, .02, .12); thump(110, .1, .3, .2); }, clack(k = 1, at = 0) { clack(.4 * k, at); }, creak(d = .3, k = 1) { creak(d, .4 * k); }, musicbox(n = 4, at = 0) { box(TUNE.slice(0, n), .14, at, .13); }, rattle(n = 8, k = 1) { rattle(n, .34 * k); },
 });
+real(sfx, { blub, creak, croak, drops, floor, glorp, grind, growl, pebbles, rattle, smash, thump });

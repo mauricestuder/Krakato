@@ -16,7 +16,7 @@ import { Hud } from './hud.js';
 import { DUMMY, Menus } from './menus.js';
 import { COL, TWO, bands, drawLogo, key, paper, swash } from './art.js';
 import { fixed, job } from './keys.js'; import { initInput, keepHeld, letGo, padLook, read, readRun } from './input.js'; import { pad, shake } from './pad.js';
-import { asleep, audioSleep, cheer, clap, initAudio, ooh, side, song } from './audio.js'; import { sfx } from './sounds.js';
+import { asleep, audioSleep, cheer, clap, initAudio, loadSounds, ooh, side, song } from './audio.js'; import { sfx } from './sounds.js';
 import { S, anyone, foe, save } from './state.js';
 import { Learner, fresh } from './learn.js'; import { Room, clean, LONG } from './net.js';
 import { Boxes, dev } from './boxes.js';
@@ -350,7 +350,7 @@ for (const k of ['pointerdown', 'click']) addEventListener(k, initAudio); docume
 (async () => {
   try {
     wipeEl.innerHTML = bands() + '<p>Drawing the arena</p>'; const [url, url2] = await Promise.all([load('DecompressionStream' in self ? 'models/quibbo.pack' : 'models/quibbo.bin', 0, .7), load('DecompressionStream' in self ? 'models/twizzy.pack' : 'models/twizzy.bin', .7, .2), ...['Krakato', 'Mansalva'].map((n) => document.fonts.load(`20px ${n}`)), ...FIGHTERS.flatMap((w) => ['ok', 'hurt', 'tired', 'win'].map((s) => `${w}-${s}`)).map(picture), ...(phone ? [app.cards()] : [])]); for (const k in ARMS) new Image().src = `img/arm-${k}.webp`;
-    view = new View($('#game')); fight = view.scene; menu = new THREE.Scene(); track = new THREE.Scene(); runs = new RunView(track); F = [new Fighter('quibbo', new Quibbo(model = await readFigure(url)), menu), new Fighter('glubbok', new Glubbok(), menu), new Fighter('rukko', new Golem(), menu), new Fighter('twizzy', new Puppet(wood = await readFigure(url2)), menu)]; fx = new FX(fight); rule = new CardFx(fight, fx); URL.revokeObjectURL(url); URL.revokeObjectURL(url2); bar(1); for (const q of F) q.want1 = 1; if (!phone) place(other()).catch(() => {}).then(app.cards); await sleep(50);
+    loadSounds(); view = new View($('#game')); fight = view.scene; menu = new THREE.Scene(); track = new THREE.Scene(); runs = new RunView(track); F = [new Fighter('quibbo', new Quibbo(model = await readFigure(url)), menu), new Fighter('glubbok', new Glubbok(), menu), new Fighter('rukko', new Golem(), menu), new Fighter('twizzy', new Puppet(wood = await readFigure(url2)), menu)]; fx = new FX(fight); rule = new CardFx(fight, fx); URL.revokeObjectURL(url); URL.revokeObjectURL(url2); bar(1); for (const q of F) q.want1 = 1; if (!phone) place(other()).catch(() => {}).then(app.cards); await sleep(50);
     G.F = F; requestAnimationFrame(frame); { // a link to the room of a friend
       const code = clean(new URLSearchParams(location.search).get('room')); if (code) history.replaceState(null, '', location.pathname); app.wipe(() => { if (code.length === LONG && !phone) menus.join(code); else menus.title(); }); }
   } catch (e) { console.error(e); ui.innerHTML = `<div class="load"><h2 class="big">Krakato could not start</h2><p>Your browser needs WebGL 2. Try a new version of Chrome, Edge or Firefox.</p></div>`; }
