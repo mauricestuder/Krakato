@@ -11,59 +11,61 @@
 <link rel="preload" href="fonts/mansalva.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="models/quibbo.pack" as="fetch" crossorigin>
 <link rel="preload" href="models/twizzy.pack" as="fetch" crossorigin>
-<link rel="stylesheet" href="style.css?v=11.1">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./js/ai.js":"./js/ai.js?v=11.1","./js/armory.js":"./js/armory.js?v=11.1","./js/arms.js":"./js/arms.js?v=11.1","./js/art.js":"./js/art.js?v=11.1","./js/audio.js":"./js/audio.js?v=11.1","./js/book.js":"./js/book.js?v=11.1","./js/bookview.js":"./js/bookview.js?v=11.1","./js/boxes.js":"./js/boxes.js?v=11.1","./js/cardart.js":"./js/cardart.js?v=11.1","./js/cardfx.js":"./js/cardfx.js?v=11.1","./js/cards.js":"./js/cards.js?v=11.1","./js/data.js":"./js/data.js?v=11.1","./js/fighter.js":"./js/fighter.js?v=11.1","./js/figure.js":"./js/figure.js?v=11.1","./js/finish.js":"./js/finish.js?v=11.1","./js/fx.js":"./js/fx.js?v=11.1","./js/golem.js":"./js/golem.js?v=11.1","./js/hud.js":"./js/hud.js?v=11.1","./js/ink.js":"./js/ink.js?v=11.1","./js/input.js":"./js/input.js?v=11.1","./js/keys.js":"./js/keys.js?v=11.1","./js/learn.js":"./js/learn.js?v=11.1","./js/lesson.js":"./js/lesson.js?v=11.1","./js/logo.js":"./js/logo.js?v=11.1","./js/menus.js":"./js/menus.js?v=11.1","./js/moves.js":"./js/moves.js?v=11.1","./js/net.js":"./js/net.js?v=11.1","./js/order.js":"./js/order.js?v=11.1","./js/pack.js":"./js/pack.js?v=11.1","./js/pad.js":"./js/pad.js?v=11.1","./js/pen.js":"./js/pen.js?v=11.1","./js/pose.js":"./js/pose.js?v=11.1","./js/reach.js":"./js/reach.js?v=11.1","./js/rig.js":"./js/rig.js?v=11.1","./js/run.js":"./js/run.js?v=11.1","./js/runart.js":"./js/runart.js?v=11.1","./js/runview.js":"./js/runview.js?v=11.1","./js/sim.js":"./js/sim.js?v=11.1","./js/slime.js":"./js/slime.js?v=11.1","./js/slimecore.js":"./js/slimecore.js?v=11.1","./js/sounds.js":"./js/sounds.js?v=11.1","./js/stage.js":"./js/stage.js?v=11.1","./js/state.js":"./js/state.js?v=11.1","./js/story.js":"./js/story.js?v=11.1","./js/strings.js":"./js/strings.js?v=11.1","./js/trainer.js":"./js/trainer.js?v=11.1","./js/twizzy.js":"./js/twizzy.js?v=11.1","./js/view.js":"./js/view.js?v=11.1","./js/wear.js":"./js/wear.js?v=11.1"}}</script>
+<link rel="stylesheet" href="style.css?v=11.2">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./js/ai.js":"./js/ai.js?v=11.2","./js/armory.js":"./js/armory.js?v=11.2","./js/arms.js":"./js/arms.js?v=11.2","./js/art.js":"./js/art.js?v=11.2","./js/audio.js":"./js/audio.js?v=11.2","./js/book.js":"./js/book.js?v=11.2","./js/bookview.js":"./js/bookview.js?v=11.2","./js/boxes.js":"./js/boxes.js?v=11.2","./js/cardart.js":"./js/cardart.js?v=11.2","./js/cardfx.js":"./js/cardfx.js?v=11.2","./js/cards.js":"./js/cards.js?v=11.2","./js/data.js":"./js/data.js?v=11.2","./js/fighter.js":"./js/fighter.js?v=11.2","./js/figure.js":"./js/figure.js?v=11.2","./js/finish.js":"./js/finish.js?v=11.2","./js/fx.js":"./js/fx.js?v=11.2","./js/golem.js":"./js/golem.js?v=11.2","./js/hud.js":"./js/hud.js?v=11.2","./js/ink.js":"./js/ink.js?v=11.2","./js/input.js":"./js/input.js?v=11.2","./js/keys.js":"./js/keys.js?v=11.2","./js/learn.js":"./js/learn.js?v=11.2","./js/lesson.js":"./js/lesson.js?v=11.2","./js/levels.js":"./js/levels.js?v=11.2","./js/logo.js":"./js/logo.js?v=11.2","./js/menus.js":"./js/menus.js?v=11.2","./js/moves.js":"./js/moves.js?v=11.2","./js/net.js":"./js/net.js?v=11.2","./js/order.js":"./js/order.js?v=11.2","./js/pack.js":"./js/pack.js?v=11.2","./js/pad.js":"./js/pad.js?v=11.2","./js/pen.js":"./js/pen.js?v=11.2","./js/pose.js":"./js/pose.js?v=11.2","./js/reach.js":"./js/reach.js?v=11.2","./js/real.js":"./js/real.js?v=11.2","./js/rig.js":"./js/rig.js?v=11.2","./js/run.js":"./js/run.js?v=11.2","./js/runart.js":"./js/runart.js?v=11.2","./js/runview.js":"./js/runview.js?v=11.2","./js/sim.js":"./js/sim.js?v=11.2","./js/slime.js":"./js/slime.js?v=11.2","./js/slimecore.js":"./js/slimecore.js?v=11.2","./js/sounds.js":"./js/sounds.js?v=11.2","./js/stage.js":"./js/stage.js?v=11.2","./js/state.js":"./js/state.js?v=11.2","./js/story.js":"./js/story.js?v=11.2","./js/strings.js":"./js/strings.js?v=11.2","./js/trainer.js":"./js/trainer.js?v=11.2","./js/twizzy.js":"./js/twizzy.js?v=11.2","./js/view.js":"./js/view.js?v=11.2","./js/wear.js":"./js/wear.js?v=11.2"}}</script>
 <link rel="modulepreload" href="./vendor/three.module.min.js">
-<link rel="modulepreload" href="./js/ai.js?v=11.1">
-<link rel="modulepreload" href="./js/armory.js?v=11.1">
-<link rel="modulepreload" href="./js/arms.js?v=11.1">
-<link rel="modulepreload" href="./js/art.js?v=11.1">
-<link rel="modulepreload" href="./js/audio.js?v=11.1">
-<link rel="modulepreload" href="./js/book.js?v=11.1">
-<link rel="modulepreload" href="./js/bookview.js?v=11.1">
-<link rel="modulepreload" href="./js/boxes.js?v=11.1">
-<link rel="modulepreload" href="./js/cardart.js?v=11.1">
-<link rel="modulepreload" href="./js/cardfx.js?v=11.1">
-<link rel="modulepreload" href="./js/cards.js?v=11.1">
-<link rel="modulepreload" href="./js/data.js?v=11.1">
-<link rel="modulepreload" href="./js/fighter.js?v=11.1">
-<link rel="modulepreload" href="./js/figure.js?v=11.1">
-<link rel="modulepreload" href="./js/finish.js?v=11.1">
-<link rel="modulepreload" href="./js/fx.js?v=11.1">
-<link rel="modulepreload" href="./js/golem.js?v=11.1">
-<link rel="modulepreload" href="./js/hud.js?v=11.1">
-<link rel="modulepreload" href="./js/ink.js?v=11.1">
-<link rel="modulepreload" href="./js/input.js?v=11.1">
-<link rel="modulepreload" href="./js/keys.js?v=11.1">
-<link rel="modulepreload" href="./js/learn.js?v=11.1">
-<link rel="modulepreload" href="./js/lesson.js?v=11.1">
-<link rel="modulepreload" href="./js/logo.js?v=11.1">
-<link rel="modulepreload" href="./js/menus.js?v=11.1">
-<link rel="modulepreload" href="./js/moves.js?v=11.1">
-<link rel="modulepreload" href="./js/net.js?v=11.1">
-<link rel="modulepreload" href="./js/order.js?v=11.1">
-<link rel="modulepreload" href="./js/pack.js?v=11.1">
-<link rel="modulepreload" href="./js/pad.js?v=11.1">
-<link rel="modulepreload" href="./js/pen.js?v=11.1">
-<link rel="modulepreload" href="./js/pose.js?v=11.1">
-<link rel="modulepreload" href="./js/reach.js?v=11.1">
-<link rel="modulepreload" href="./js/rig.js?v=11.1">
-<link rel="modulepreload" href="./js/run.js?v=11.1">
-<link rel="modulepreload" href="./js/runart.js?v=11.1">
-<link rel="modulepreload" href="./js/runview.js?v=11.1">
-<link rel="modulepreload" href="./js/sim.js?v=11.1">
-<link rel="modulepreload" href="./js/slime.js?v=11.1">
-<link rel="modulepreload" href="./js/slimecore.js?v=11.1">
-<link rel="modulepreload" href="./js/sounds.js?v=11.1">
-<link rel="modulepreload" href="./js/stage.js?v=11.1">
-<link rel="modulepreload" href="./js/state.js?v=11.1">
-<link rel="modulepreload" href="./js/story.js?v=11.1">
-<link rel="modulepreload" href="./js/strings.js?v=11.1">
-<link rel="modulepreload" href="./js/trainer.js?v=11.1">
-<link rel="modulepreload" href="./js/twizzy.js?v=11.1">
-<link rel="modulepreload" href="./js/view.js?v=11.1">
-<link rel="modulepreload" href="./js/wear.js?v=11.1">
-<link rel="modulepreload" href="./js/main.js?v=11.1">
+<link rel="modulepreload" href="./js/ai.js?v=11.2">
+<link rel="modulepreload" href="./js/armory.js?v=11.2">
+<link rel="modulepreload" href="./js/arms.js?v=11.2">
+<link rel="modulepreload" href="./js/art.js?v=11.2">
+<link rel="modulepreload" href="./js/audio.js?v=11.2">
+<link rel="modulepreload" href="./js/book.js?v=11.2">
+<link rel="modulepreload" href="./js/bookview.js?v=11.2">
+<link rel="modulepreload" href="./js/boxes.js?v=11.2">
+<link rel="modulepreload" href="./js/cardart.js?v=11.2">
+<link rel="modulepreload" href="./js/cardfx.js?v=11.2">
+<link rel="modulepreload" href="./js/cards.js?v=11.2">
+<link rel="modulepreload" href="./js/data.js?v=11.2">
+<link rel="modulepreload" href="./js/fighter.js?v=11.2">
+<link rel="modulepreload" href="./js/figure.js?v=11.2">
+<link rel="modulepreload" href="./js/finish.js?v=11.2">
+<link rel="modulepreload" href="./js/fx.js?v=11.2">
+<link rel="modulepreload" href="./js/golem.js?v=11.2">
+<link rel="modulepreload" href="./js/hud.js?v=11.2">
+<link rel="modulepreload" href="./js/ink.js?v=11.2">
+<link rel="modulepreload" href="./js/input.js?v=11.2">
+<link rel="modulepreload" href="./js/keys.js?v=11.2">
+<link rel="modulepreload" href="./js/learn.js?v=11.2">
+<link rel="modulepreload" href="./js/lesson.js?v=11.2">
+<link rel="modulepreload" href="./js/levels.js?v=11.2">
+<link rel="modulepreload" href="./js/logo.js?v=11.2">
+<link rel="modulepreload" href="./js/menus.js?v=11.2">
+<link rel="modulepreload" href="./js/moves.js?v=11.2">
+<link rel="modulepreload" href="./js/net.js?v=11.2">
+<link rel="modulepreload" href="./js/order.js?v=11.2">
+<link rel="modulepreload" href="./js/pack.js?v=11.2">
+<link rel="modulepreload" href="./js/pad.js?v=11.2">
+<link rel="modulepreload" href="./js/pen.js?v=11.2">
+<link rel="modulepreload" href="./js/pose.js?v=11.2">
+<link rel="modulepreload" href="./js/reach.js?v=11.2">
+<link rel="modulepreload" href="./js/real.js?v=11.2">
+<link rel="modulepreload" href="./js/rig.js?v=11.2">
+<link rel="modulepreload" href="./js/run.js?v=11.2">
+<link rel="modulepreload" href="./js/runart.js?v=11.2">
+<link rel="modulepreload" href="./js/runview.js?v=11.2">
+<link rel="modulepreload" href="./js/sim.js?v=11.2">
+<link rel="modulepreload" href="./js/slime.js?v=11.2">
+<link rel="modulepreload" href="./js/slimecore.js?v=11.2">
+<link rel="modulepreload" href="./js/sounds.js?v=11.2">
+<link rel="modulepreload" href="./js/stage.js?v=11.2">
+<link rel="modulepreload" href="./js/state.js?v=11.2">
+<link rel="modulepreload" href="./js/story.js?v=11.2">
+<link rel="modulepreload" href="./js/strings.js?v=11.2">
+<link rel="modulepreload" href="./js/trainer.js?v=11.2">
+<link rel="modulepreload" href="./js/twizzy.js?v=11.2">
+<link rel="modulepreload" href="./js/view.js?v=11.2">
+<link rel="modulepreload" href="./js/wear.js?v=11.2">
+<link rel="modulepreload" href="./js/main.js?v=11.2">
 </head>
 <body>
 <canvas id="paper" aria-hidden="true"></canvas>
@@ -73,9 +75,9 @@
 <div id="hud" hidden></div>
 <main id="ui"></main>
 <!-- one step up with every release that players can notice -->
-<div id="version">v11.1</div>
+<div id="version">v11.2</div>
 <div id="wipe" aria-hidden="true"></div>
 <noscript><p style="padding:2em">Krakato needs JavaScript.</p></noscript>
-<script type="module" src="js/main.js?v=11.1"></script>
+<script type="module" src="js/main.js?v=11.2"></script>
 </body>
 </html>
